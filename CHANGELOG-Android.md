@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## Unreleased
+* [Changed] `status()` answers `STATUS_DENIED` (1) when the user has restricted the app's background activity
+  (Android 9+, `ActivityManager.isBackgroundRestricted()`); it answered `STATUS_AVAILABLE` (2) unconditionally.
+  From about a minute after a restricted app leaves the foreground, Android holds its jobs and alarms, and runs them
+  once the user lifts the restriction. Apps on the plugins' `4.1.+` default get this without a plugin release
+  (React Native 4.4.1+, Capacitor 8.1.1+, Flutter 1.6.1+, Cordova 7.3.0+), and older releases that depend on `+`
+  may too. In those apps `status()` and `start()` answer `STATUS_DENIED`, Flutter's `configure()` resolves it, and
+  Cordova's `configure()` rejects with it, as it already does on iOS (WO-015).
+* [Added] `BackgroundFetch.STATUS_RESTRICTED` (0) and `STATUS_DENIED` (1), beside `STATUS_AVAILABLE`. Android never
+  answers `STATUS_RESTRICTED` (WO-015).
+
 ## 4.1.0 &mdash; 2026-04-15
 * Upgrade build/publish pipeline; Sonatype Central Portal
 * Update to Gradle 8

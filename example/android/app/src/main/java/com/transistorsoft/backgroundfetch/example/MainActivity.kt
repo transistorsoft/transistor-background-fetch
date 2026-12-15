@@ -96,7 +96,7 @@ class MainActivity : AppCompatActivity() {
         renderLog()
     }
 
-    /** Android has no per-app background-refresh switch — status() is always AVAILABLE. */
+    /** status() is DENIED (1) when the user has restricted the app's background activity (Android 9+), else AVAILABLE. (WO-015) */
     private fun updateStatus() {
         val available = fetch.status() == BackgroundFetch.STATUS_AVAILABLE
         binding.txtStatus.text = "Status: ${if (available) "Available" else fetch.status().toString()}"

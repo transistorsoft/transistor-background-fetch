@@ -2,6 +2,7 @@ package com.transistorsoft.tsbackgroundfetch;
 
 import android.annotation.TargetApi;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.os.Build;
 import android.os.Handler;
@@ -31,6 +32,9 @@ public class BackgroundFetch {
 
     public static final String EVENT_FETCH      = ".event.BACKGROUND_FETCH";
 
+    // (WO-015) iOS's UIBackgroundRefreshStatus values.  Android answers DENIED or AVAILABLE, never RESTRICTED: status().
+    public static final int STATUS_RESTRICTED = 0;
+    public static final int STATUS_DENIED = 1;
     public static final int STATUS_AVAILABLE = 2;
 
     private static volatile BackgroundFetch mInstance = null;
@@ -210,9 +214,17 @@ public class BackgroundFetch {
         }
     }
 
-    // Android has no single API equivalent to iOS UIBackgroundRefreshStatus.
-    // JobScheduler/AlarmManager availability is implicit — always return available.
+    // (WO-015) DENIED when the user has restricted the app's background activity (Settings' "Restricted" battery use,
+    // the app-op RUN_ANY_IN_BACKGROUND): Android then holds its jobs and alarms once the app's uid is idle, about a
+    // minute after it leaves the foreground.  The user can lift it, so it is never RESTRICTED.
+    // isBackgroundRestricted() is API 28; minSdk is 19.
     public int status() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            ActivityManager activityManager = (ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE);
+            if (activityManager != null && activityManager.isBackgroundRestricted()) {
+                return STATUS_DENIED;
+            }
+        }
         return STATUS_AVAILABLE;
     }
 

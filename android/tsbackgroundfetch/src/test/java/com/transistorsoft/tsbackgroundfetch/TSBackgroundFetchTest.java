@@ -1,5 +1,7 @@
 package com.transistorsoft.tsbackgroundfetch;
 
+import android.app.ActivityManager;
+import android.app.job.JobScheduler;
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -16,6 +18,7 @@ import java.lang.reflect.Field;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.*;
+import static org.robolectric.Shadows.shadowOf;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 33)
@@ -600,10 +603,58 @@ public class TSBackgroundFetchTest {
         assertNull("stop(taskId) should remove that config", adapter.getConfig("remove.config.test"));
     }
 
+    // =========================================================================
+    //  status() — the user's background restriction (WO-015)
+    // =========================================================================
+
     @Test
-    public void testStatusAlwaysReturnsAvailable() {
+    public void testWO015StatusAvailableWhenNotRestricted() {
         BackgroundFetch adapter = BackgroundFetch.getInstance(mContext);
         assertEquals(BackgroundFetch.STATUS_AVAILABLE, adapter.status());
+    }
+
+    @Test
+    public void testWO015StatusDeniedWhenBackgroundRestricted() {
+        restrictBackground(true);
+        BackgroundFetch adapter = BackgroundFetch.getInstance(mContext);
+        assertEquals(BackgroundFetch.STATUS_DENIED, adapter.status());
+    }
+
+    @Test
+    @Config(sdk = 27)
+    public void testWO015StatusAvailableBeforeApi28() {
+        // isBackgroundRestricted() is API 28: below it status() must not call it, restricted or not.
+        restrictBackground(true);
+        BackgroundFetch adapter = BackgroundFetch.getInstance(mContext);
+        assertEquals(BackgroundFetch.STATUS_AVAILABLE, adapter.status());
+    }
+
+    @Test
+    public void testWO015ConfigureSchedulesWhileRestricted() {
+        // Android holds a restricted app's jobs once its uid is idle; the SDK still schedules them.
+        restrictBackground(true);
+        BackgroundFetch adapter = BackgroundFetch.getInstance(mContext);
+        adapter.configure(
+            new BackgroundFetchConfig.Builder()
+                .setTaskId("restricted.test")
+                .setIsFetchTask(true)
+                .setMinimumFetchInterval(15)
+                .build(),
+            new BackgroundFetch.Callback() {
+                @Override public void onFetch(String taskId) {}
+                @Override public void onTimeout(String taskId) {}
+            }
+        );
+
+        JobScheduler jobScheduler = (JobScheduler) mContext.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        assertNotNull("configure() schedules the fetch job for a restricted app",
+            jobScheduler.getPendingJob(BackgroundFetchConfig.FETCH_JOB_ID));
+        assertEquals(BackgroundFetch.STATUS_DENIED, adapter.status());
+    }
+
+    private void restrictBackground(boolean restricted) {
+        ActivityManager activityManager = (ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE);
+        shadowOf(activityManager).setBackgroundRestricted(restricted);
     }
 
     // =========================================================================
