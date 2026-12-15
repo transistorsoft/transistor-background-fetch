@@ -10,6 +10,12 @@
   Cordova's `configure()` rejects with it, as it already does on iOS (WO-015).
 * [Added] `BackgroundFetch.STATUS_RESTRICTED` (0) and `STATUS_DENIED` (1), beside `STATUS_AVAILABLE`. Android never
   answers `STATUS_RESTRICTED` (WO-015).
+* [Fixed] A run that JobScheduler stops (`onStopJob`) gets one `onTimeout`. The SDK's own 60 s timer no longer hands
+  the app a second one for the same run, and the stop no longer times out a run whose timer already did. The stopped
+  run stays open for the app's `finish(taskId)`. If the app never finishes it, the next run of its taskId releases it:
+  that run's `finish(taskId)` used to end the stopped run instead. An app that finishes as soon as it is timed out, as
+  the plugins' default `onTimeout` does, already saw one timeout. `- onStopJob` now logs the taskId and, on Android
+  12+, the stop reason (WO-016).
 
 ## 4.1.0 &mdash; 2026-04-15
 * Upgrade build/publish pipeline; Sonatype Central Portal
