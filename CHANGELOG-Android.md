@@ -16,6 +16,12 @@
   that run's `finish(taskId)` used to end the stopped run instead. An app that finishes as soon as it is timed out, as
   the plugins' default `onTimeout` does, already saw one timeout. `- onStopJob` now logs the taskId and, on Android
   12+, the stop reason (WO-016).
+* [Fixed] Outside headless mode, the SDK finishes a run that the app has not finished 5 s after the SDK handed it a
+  timeout, and logs a warning that names the taskId. An app whose WebView page Android has frozen in the background
+  (Cordova, Capacitor) cannot finish until the user opens it again: its run kept JobScheduler's wake lock until then,
+  and a run that lasted 10 minutes or more counted as a timed-out job against the app's JobScheduler quota. A
+  `finish(taskId)` that the app calls later does nothing. A run that JobScheduler stops therefore stays open for the
+  app's `finish(taskId)` for those 5 s, no longer until the next run of its taskId (WO-017).
 
 ## 4.1.0 &mdash; 2026-04-15
 * Upgrade build/publish pipeline; Sonatype Central Portal
