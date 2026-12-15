@@ -727,12 +727,14 @@ public class TSBackgroundFetchTest {
         wo016Advance(28000);  // the capture's stop came 28.4 s after the delivery
         wo016Stop();
         assertEquals("the stop's timeout", 1, mWO016Timeouts.get());
+        assertSame("the stopped run stays listed, for the app's finish", task, BGTask.getTask(WO016_TASK));
 
         wo016Advance(BGTask.MAX_TIME);
         assertFalse("still in the foreground", LifecycleManager.getInstance().isHeadless());
         assertEquals("one timeout per run", 1, mWO016Timeouts.get());
-        assertSame("the stopped run stays listed, for the app's finish", task, BGTask.getTask(WO016_TASK));
-        assertEquals(0, finishes.get());
+        // (WO-017) Not past FINISH_GRACE_TIME after the stop's timeout: the SDK then ends the run.
+        assertEquals("the SDK's finish", 1, finishes.get());
+        assertNull(BGTask.getTask(WO016_TASK));
     }
 
     @Test
@@ -797,7 +799,8 @@ public class TSBackgroundFetchTest {
 
     @Test
     public void testWO016TimerOnlyDeliversOneTimeout() {
-        // No stop: one timeout at MAX_TIME, nothing re-arms the timer, and a later finish ends the run.
+        // No stop: one timeout at MAX_TIME, and nothing re-arms the timer.  (WO-017) The SDK ends the run
+        // FINISH_GRACE_TIME after the timeout, so the app's later finish adds nothing.
         BackgroundFetch adapter = wo016Configure();
         AtomicInteger finishes = new AtomicInteger(0);
         adapter.onFetch(wo016Run(finishes));
@@ -813,6 +816,87 @@ public class TSBackgroundFetchTest {
         adapter.finish(WO016_TASK);
         assertEquals(1, finishes.get());
         assertNull(BGTask.getTask(WO016_TASK));
+    }
+
+    // =========================================================================
+    //  The SDK ends a run that the app has not finished after its timeout (WO-017)
+    //  A WebView page frozen in the background holds the app's finish, and on Capacitor's default bridge the timeout
+    //  itself, until the app is opened again.  WO-016's foreground app, run and stop, from above.
+    // =========================================================================
+
+    @Test
+    public void testWO017TimeoutEndsUnfinishedRun() {
+        BackgroundFetch adapter = wo016Configure();
+        AtomicInteger finishes = new AtomicInteger(0);
+        BGTask task = wo016Run(finishes);
+        adapter.onFetch(task);
+
+        wo016Advance(BGTask.MAX_TIME);
+        assertFalse("still in the foreground", LifecycleManager.getInstance().isHeadless());
+        assertEquals("the timer's timeout", 1, mWO016Timeouts.get());
+
+        wo016Advance(BGTask.FINISH_GRACE_TIME - 1);
+        assertSame("listed through the grace, for the app's finish", task, BGTask.getTask(WO016_TASK));
+        assertEquals(0, finishes.get());
+
+        wo016Advance(1);
+        assertEquals("the SDK's finish", 1, finishes.get());
+        assertNull(BGTask.getTask(WO016_TASK));
+
+        adapter.finish(WO016_TASK);
+        assertEquals("the app's late finish adds nothing", 1, finishes.get());
+        assertEquals("one timeout per run", 1, mWO016Timeouts.get());
+        assertNotNull("a periodic task keeps its config", adapter.getConfig(WO016_TASK));
+    }
+
+    @Test
+    public void testWO017StopInsideGraceStillEndsRun() {
+        // JobScheduler stops the job inside the grace that followed the timer's timeout: the stop hands no second
+        // timeout (WO-016), and the grace still ends the run.
+        BackgroundFetch adapter = wo016Configure();
+        AtomicInteger finishes = new AtomicInteger(0);
+        adapter.onFetch(wo016Run(finishes));
+
+        wo016Advance(BGTask.MAX_TIME + BGTask.FINISH_GRACE_TIME / 2);
+        wo016Stop();
+        assertEquals("one timeout per run", 1, mWO016Timeouts.get());
+        assertEquals(0, finishes.get());
+
+        wo016Advance(BGTask.FINISH_GRACE_TIME);
+        assertEquals("the SDK's finish", 1, finishes.get());
+        assertNull(BGTask.getTask(WO016_TASK));
+    }
+
+    @Test
+    public void testWO017AppFinishInsideGraceEndsRunOnce() {
+        BackgroundFetch adapter = wo016Configure();
+        AtomicInteger finishes = new AtomicInteger(0);
+        adapter.onFetch(wo016Run(finishes));
+
+        wo016Advance(BGTask.MAX_TIME + BGTask.FINISH_GRACE_TIME - 1);
+        adapter.finish(WO016_TASK);
+        wo016Advance(BGTask.FINISH_GRACE_TIME);
+        assertEquals(1, finishes.get());
+        assertNull(BGTask.getTask(WO016_TASK));
+    }
+
+    @Test
+    public void testWO017GraceEndsOnlyItsOwnRun() {
+        // Run A times out, then leaves the list unfinished (BGTask.clear(), as stop() calls it); B, a newer run of the
+        // same taskId, is listed when A's grace runs out.  The SDK's finish(taskId) would end B: A's grace leaves it.
+        BackgroundFetch adapter = wo016Configure();
+        AtomicInteger finishesA = new AtomicInteger(0);
+        AtomicInteger finishesB = new AtomicInteger(0);
+        adapter.onFetch(wo016Run(finishesA));
+        wo016Advance(BGTask.MAX_TIME);
+        BGTask.clear();
+
+        BGTask b = wo016Run(finishesB);
+        adapter.onFetch(b);
+        wo016Advance(BGTask.FINISH_GRACE_TIME);
+        assertEquals("A at its grace", 0, finishesA.get());
+        assertEquals("B at A's grace", 0, finishesB.get());
+        assertSame(b, BGTask.getTask(WO016_TASK));
     }
 
     // =========================================================================

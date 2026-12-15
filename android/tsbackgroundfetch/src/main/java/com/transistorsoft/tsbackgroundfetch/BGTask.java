@@ -26,6 +26,8 @@ import java.util.concurrent.TimeUnit;
 
 public class BGTask {
     static int MAX_TIME = 60000;
+    // (WO-017) How long the app has, after the SDK hands it a timeout, to finish the run before the SDK finishes it.
+    static int FINISH_GRACE_TIME = 5000;
 
     private static final List<BGTask> mTasks = new ArrayList<>();
 
@@ -69,6 +71,7 @@ public class BGTask {
     private String mTaskId;
     private int mJobId;
     private Runnable mTimeoutTask;
+    private Runnable mFinishGraceTask;
     private boolean mTimedout = false;
     private boolean mFinished = false;
 
@@ -108,6 +111,7 @@ public class BGTask {
         mFinished = true;
 
         cancelTimeout();
+        cancelFinishGrace();
         synchronized (mCompletionHandlers) {
             for (FetchJobService.CompletionHandler handler : mCompletionHandlers) {
                 handler.finish();
@@ -123,6 +127,33 @@ public class BGTask {
         if (mTimeoutTask != null) {
             BackgroundFetch.getUiHandler().removeCallbacks(mTimeoutTask);
             mTimeoutTask = null;
+        }
+    }
+
+    // (WO-017) A timeout handed to the app does not end the run: only a finish does, and the app may not get to it.
+    // A WebView page frozen in the background holds its timers and network responses (and, on Capacitor's default
+    // bridge, the timeout itself) until the app is opened again.  The open run keeps JobScheduler's wake lock, and one
+    // that runs 10 minutes or more counts against the app's JobScheduler timeout quota.  Not in cancelTimeout(): a
+    // stop that comes inside the grace (onStopJob) cancels the timer, not the grace.
+    private void startFinishGrace(final Context context) {
+        if (mFinished) return;
+        mFinishGraceTask = new Runnable() {
+            @Override public void run() {
+                mFinishGraceTask = null;
+                // finish(taskId) ends the run listed for the taskId: only while that is still this one.
+                if (mFinished || (getTask(mTaskId) != BGTask.this)) return;
+                Log.w(BackgroundFetch.TAG, "[BGTask] " + mTaskId + " not finished " + FINISH_GRACE_TIME
+                        + " ms after its timeout: the SDK finishes it. Call finish(taskId) in your onTimeout callback.");
+                BackgroundFetch.getInstance(context).finish(mTaskId);
+            }
+        };
+        BackgroundFetch.getUiHandler().postDelayed(mFinishGraceTask, FINISH_GRACE_TIME);
+    }
+
+    private void cancelFinishGrace() {
+        if (mFinishGraceTask != null) {
+            BackgroundFetch.getUiHandler().removeCallbacks(mFinishGraceTask);
+            mFinishGraceTask = null;
         }
     }
 
@@ -215,6 +246,7 @@ public class BGTask {
             BackgroundFetch.Callback callback = adapter.getFetchCallback();
             if (callback != null) {
                 callback.onTimeout(mTaskId);
+                startFinishGrace(context);
             }
         } else {
             BackgroundFetchConfig config = adapter.getConfig(mTaskId);
