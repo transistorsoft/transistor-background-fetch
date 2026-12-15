@@ -6,8 +6,8 @@ set -euo pipefail
 #
 # Usage:
 #   ./scripts/publish-ios.sh --version X.Y.Z --dry-run                # preview: build + package only
-#   ./scripts/publish-ios.sh --version X.Y.Z [--notes "msg"]          # publish, INCLUDING the CocoaPods Trunk push
-#   ./scripts/publish-ios.sh --version X.Y.Z --no-cocoapods           # publish, skip Trunk (push the podspec by hand)
+#   ./scripts/publish-ios.sh --version X.Y.Z [--notes "msg"]          # publish, INCLUDING the CocoaPods specs repo push
+#   ./scripts/publish-ios.sh --version X.Y.Z --no-cocoapods           # publish, skip the specs repo (push the podspec by hand)
 #   INCLUDE_CATALYST=0 ./scripts/publish-ios.sh --version X.Y.Z
 #
 #   One of --version or --bump is required: there is no default version. Don't use --create-branch
@@ -22,11 +22,10 @@ set -euo pipefail
 #                          --create-branch from switching branches.
 #   --no-build              Skip building xcframework (use --xcframework-dir).
 #   --xcframework-dir PATH  Use an existing .xcframework directory.
-#   --push-cocoapods        Run `pod spec lint` + `pod trunk push` at the end. This is the DEFAULT
-#                          (PUSH_COCOAPODS=1), so the flag changes nothing.
-#   --no-cocoapods          Skip the CocoaPods Trunk push, and the `pod trunk me` check at startup.
-#                          Then push the podspec by hand from the tagged commit, following the
-#                          Trunk retry rules in WO-001.
+#   --push-cocoapods        Run `pod repo push` to the CocoaPods specs repo (SPECS_REPO_URL) at the
+#                          end. This is the DEFAULT (PUSH_COCOAPODS=1), so the flag changes nothing.
+#   --no-cocoapods          Skip the specs repo push, and its check at startup. Then push the
+#                          podspec by hand from the tagged commit (the command is printed at the end).
 #   --retag                 Overwrite the existing remote tag if already present.
 #   --create-branch          NOT FOR RELEASES. Switches to a branch cut from origin/<base> (default
 #                           name: releases/<VERSION>) AFTER the "Bump version" commit was made on
@@ -42,14 +41,17 @@ set -euo pipefail
 #   PUBLIC_REPO=transistorsoft/transistor-background-fetch
 #   BINARY_NAME=TSBackgroundFetch
 #   PODSPEC_NAME=TSBackgroundFetch.podspec
+#   SPECS_REPO_NAME=transistorsoft   (the name the specs repo is added under, `pod repo add`)
+#   SPECS_REPO_URL=https://github.com/transistorsoft/Specs.git
 #   INCLUDE_CATALYST=0
 #
 # Requirements:
 #   - Xcode command-line tools
 #   - zip, swift
 #   - GitHub CLI (`gh`) authenticated for the PUBLIC_REPO owner
-#   - CocoaPods (`pod`) with a Trunk session for the publishing account (checked at startup
-#     with `pod trunk me`), unless --no-cocoapods
+#   - CocoaPods (`pod`) with the specs repo added under its HTTPS URL and push access to it
+#     (`pod repo add transistorsoft https://github.com/transistorsoft/Specs.git` once per machine;
+#     checked at startup), unless --no-cocoapods
 #
 # Notes:
 #   - This script operates directly on THIS repo (public).
@@ -58,10 +60,11 @@ set -euo pipefail
 #   - Run it from an interactive terminal. It commits "Bump version to <VERSION>" (and, if it
 #     opened $EDITOR on CHANGELOG-iOS.md, "Update CHANGELOG for <VERSION>") BEFORE it asks
 #     "Proceed with publish? [y/N]", so answering N leaves those commits on the current branch.
-#   - CocoaPods Trunk is read-only from 2026-12-02 (WO-001): from then on, pass
-#     --no-cocoapods. To retry a failed Trunk push, push the podspec by hand; never re-run this
-#     script for it. A re-run rebuilds the zip, whose checksum then differs from the uploaded
-#     asset, and --retag would replace the asset that SwiftPM users have already resolved.
+#   - CocoaPods Trunk is read-only from 2026-12-02 (WO-001), so the podspec goes to Transistor
+#     Software's own specs repo, which also serves TSLocationManager. To retry a failed push, push
+#     the podspec by hand from the tagged commit; never re-run this script for it. A re-run rebuilds
+#     the zip, whose checksum then differs from the uploaded asset, and --retag would replace the
+#     asset that SwiftPM users have already resolved.
 # ============================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
@@ -71,6 +74,11 @@ PUBLIC_REPO="${PUBLIC_REPO:-transistorsoft/transistor-background-fetch}"
 BINARY_NAME="${BINARY_NAME:-TSBackgroundFetch}"
 INCLUDE_CATALYST="${INCLUDE_CATALYST:-0}"
 PODSPEC_NAME="${PODSPEC_NAME:-TSBackgroundFetch.podspec}"
+
+# (WO-001) CocoaPods trunk has taken no new podspecs since 2026-12-02. Each release goes to our own specs repo instead,
+# the one TSLocationManager is published to (bg-forge WO-217).
+SPECS_REPO_NAME="${SPECS_REPO_NAME:-transistorsoft}"
+SPECS_REPO_URL="${SPECS_REPO_URL:-https://github.com/transistorsoft/Specs.git}"
 
 has_gh() { command -v gh >/dev/null 2>&1; }
 has_pod() { command -v pod >/dev/null 2>&1; }
@@ -89,31 +97,30 @@ if [[ -f "${VERSION_FILE}" ]]; then
   fi
 fi
 
-# --- CocoaPods trunk session guard (fail-fast unless --no-cocoapods; pushing is the default) ---
-require_cocoapods_trunk() {
+# --- CocoaPods specs repo guard (fail-fast unless --no-cocoapods; pushing is the default) ---
+# (WO-001) The specs repo push is the last step, after the tag and the GitHub release are public, so everything it
+# needs is checked here first. `pod repo push` commits to CocoaPods' clone of the repo and runs `git push` from it:
+# the clone must use the HTTPS URL (the Claude Code shell has no SSH agent), and the push must be allowed.
+require_specs_repo() {
   [[ "$PUSH_COCOAPODS" -eq 1 ]] || return 0
 
   has_pod || die "CocoaPods 'pod' CLI not found. Install with: sudo gem install cocoapods"
 
-  echo "▶ Checking CocoaPods trunk session (pod trunk me)"
-  set +e
-  local me_out
-  me_out="$(pod trunk me 2>&1)"
-  local rc=$?
-  set -e
+  echo "▶ Checking CocoaPods specs repo '${SPECS_REPO_NAME}' (${SPECS_REPO_URL})"
+  local dir="${CP_HOME_DIR:-$HOME/.cocoapods}/repos/${SPECS_REPO_NAME}"
+  [[ -d "${dir}/.git" ]] \
+    || die "Specs repo '${SPECS_REPO_NAME}' is not added on this machine. Run: pod repo add ${SPECS_REPO_NAME} ${SPECS_REPO_URL}"
 
-  if [[ $rc -ne 0 ]]; then
-    echo "$me_out" | sed 's/^/    /' >&2
-    die "Not logged into CocoaPods trunk. Run:\n\n    pod trunk register chris@transistorsoft.com 'Transistor Software' --description='iOS SDK publisher'\n\nThen run:\n\n    pod trunk me\n"
-  fi
+  local url
+  url="$(git -C "$dir" remote get-url origin 2>/dev/null || true)"
+  [[ "$url" == "$SPECS_REPO_URL" ]] \
+    || die "Specs repo '${SPECS_REPO_NAME}' points at '${url}', expected ${SPECS_REPO_URL}. Run: pod repo remove ${SPECS_REPO_NAME} && pod repo add ${SPECS_REPO_NAME} ${SPECS_REPO_URL}"
 
-  # Ensure output contains the expected email (avoid publishing from wrong trunk account)
-  if ! echo "$me_out" | grep -Eqi "Email:[[:space:]]*chris@transistorsoft\.com"; then
-    echo "$me_out" | sed 's/^/    /' >&2
-    die "CocoaPods trunk account mismatch. Expected chris@transistorsoft.com.\n\nIf you need to register this machine, run:\n\n    pod trunk register chris@transistorsoft.com 'Transistor Software' --description='iOS SDK publisher'\n"
-  fi
+  pod repo update "$SPECS_REPO_NAME" >/dev/null || die "pod repo update ${SPECS_REPO_NAME} failed"
+  git -C "$dir" push --dry-run --quiet origin HEAD \
+    || die "Cannot push to ${SPECS_REPO_URL}: check this machine's GitHub HTTPS credentials (gh auth status)."
 
-  echo "✅ CocoaPods trunk session OK"
+  echo "✅ CocoaPods specs repo OK"
 }
 
 # ----- args -----
@@ -147,8 +154,8 @@ Options:
   --dry-run                 Build and package only (no Git, no tags, no GitHub release).
   --no-build                Skip building (requires --xcframework-dir)
   --xcframework-dir PATH    Use existing .xcframework directory
-  --push-cocoapods          Run pod lint + trunk push at the end (default)
-  --no-cocoapods            Skip CocoaPods trunk push
+  --push-cocoapods          Push the podspec to the CocoaPods specs repo at the end (default)
+  --no-cocoapods            Skip the specs repo push
   --retag                   Overwrite existing remote tag if present
   --create-branch            Switch to a new branch (default: releases/<VERSION>). NOT for releases:
                              it is cut from the base after the version-bump commit, so the framework
@@ -197,8 +204,8 @@ if [[ -z "$VERSION" && -z "$BUMP_MODE" ]]; then
   die "Pass --version X.Y.Z (or --bump patch|minor|major). There is no default: versioning/${BINARY_NAME}.properties (${MARKETING_VERSION:-unset}) normally holds the version already released."
 fi
 
-# Fail fast: check CocoaPods trunk session before doing anything
-require_cocoapods_trunk
+# Fail fast: check the CocoaPods specs repo before doing anything
+require_specs_repo
 
 # Require gh auth
 has_gh || die "GitHub CLI 'gh' not found. Install from https://cli.github.com/"
@@ -586,9 +593,8 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
 
   if [[ "$PUSH_COCOAPODS" -eq 1 ]]; then
     echo
-    echo "– Would run CocoaPods validation & publish:"
-    echo "    pod spec lint ${PODSPEC_NAME} --skip-import-validation --allow-warnings"
-    echo "    pod trunk push ${PODSPEC_NAME} --skip-import-validation --allow-warnings"
+    echo "– Would lint and push the podspec to the CocoaPods specs repo (${SPECS_REPO_URL}):"
+    echo "    pod repo push ${SPECS_REPO_NAME} ${PODSPEC_NAME} --skip-import-validation --allow-warnings --no-overwrite"
   fi
 
   echo
@@ -606,7 +612,7 @@ echo ""
 echo "  Version:        ${VERSION}"
 echo "  Public repo:    ${PUBLIC_REPO}"
 echo "  Catalyst:       $( [[ "$INCLUDE_CATALYST" == "1" ]] && echo ENABLED || echo DISABLED )"
-echo "  CocoaPods push: $( [[ "$PUSH_COCOAPODS" -eq 1 ]] && echo YES || echo "NO (--no-cocoapods)" )"
+echo "  CocoaPods push: $( [[ "$PUSH_COCOAPODS" -eq 1 ]] && echo "YES (${SPECS_REPO_URL})" || echo "NO (--no-cocoapods)" )"
 echo "  Verify tag:     $( [[ "$SKIP_TAG_PUSH" -eq 1 ]] && echo "SKIP (tag exists)" || echo YES )"
 echo "  SwiftPM tag:    ${SPM_TAG}$( [[ "$SKIP_SPM_TAG_PUSH" -eq 1 ]] && echo " (SKIP, tag exists)" || echo " (pushed after checksum verify)" )"
 if [[ "$CREATE_BRANCH" -eq 1 ]]; then
@@ -916,12 +922,12 @@ fi
 
 
 if [[ "${PUSH_COCOAPODS}" -eq 1 ]]; then
-  echo "▶ Pushing to CocoaPods Trunk..."
+  echo "▶ Pushing ${PODSPEC_NAME} to the CocoaPods specs repo '${SPECS_REPO_NAME}' (${SPECS_REPO_URL})..."
   command -v pod >/dev/null 2>&1 || die "CocoaPods CLI not found. Install with: sudo gem install cocoapods"
   [[ -f "${PODSPEC_PATH}" ]] || die "Podspec '${PODSPEC_NAME}' not found."
-  pod repo update
-  pod spec lint "${PODSPEC_PATH}" --skip-import-validation --allow-warnings
-  pod trunk push "${PODSPEC_PATH}" --skip-import-validation --allow-warnings
+  # (WO-001) Lints against every added repo plus trunk, pulls, commits "[Add]/[Update] TSBackgroundFetch (X.Y.Z)" and
+  # pushes. --no-overwrite refuses a re-run that would replace a published version.
+  pod repo push "$SPECS_REPO_NAME" "${PODSPEC_PATH}" --skip-import-validation --allow-warnings --no-overwrite
 fi
 
 # Remind about CocoaPods if we didn't push it this run
@@ -929,15 +935,14 @@ if [[ "${PUSH_COCOAPODS}" -eq 0 ]]; then
   if [[ -n "${PODSPEC_NAME}" && -f "${PODSPEC_PATH}" ]]; then
     echo ""
     echo "ℹ️  CocoaPods push skipped (--no-cocoapods)."
-    echo "    If you intend to publish ${BINARY_NAME} ${VERSION} to CocoaPods, run:"
-    echo "      pod spec lint \"${PODSPEC_PATH}\" --skip-import-validation --allow-warnings"
-    echo "      pod trunk push \"${PODSPEC_PATH}\" --skip-import-validation --allow-warnings"
-    echo "    Follow the Trunk retry rules in WO-001; don't re-run this script to push."
+    echo "    If you intend to publish ${BINARY_NAME} ${VERSION} to CocoaPods, run, from the tagged commit:"
+    echo "      pod repo push ${SPECS_REPO_NAME} \"${PODSPEC_PATH}\" --skip-import-validation --allow-warnings --no-overwrite"
+    echo "    Don't re-run this script to push."
     echo ""
   else
     echo ""
     echo "ℹ️  CocoaPods push skipped, and no podspec was found at '${PODSPEC_PATH}'."
-    echo "    If you plan to publish to CocoaPods, ensure the podspec exists and push it by hand (pod trunk push)."
+    echo "    If you plan to publish to CocoaPods, ensure the podspec exists and push it by hand (pod repo push ${SPECS_REPO_NAME})."
     echo ""
   fi
 fi
@@ -953,7 +958,9 @@ SPM (Package.swift):
       checksum: "${CHECKSUM}"
   )
 
-CocoaPods:
+CocoaPods (Podfile; both sources, since naming one stops CocoaPods adding trunk by itself):
+  source '${SPECS_REPO_URL}'
+  source 'https://cdn.cocoapods.org/'
   pod '${BINARY_NAME}', '~> ${VERSION}'
 
 Git:
