@@ -3,6 +3,7 @@ package com.transistorsoft.tsbackgroundfetch;
 import android.annotation.TargetApi;
 import android.app.job.JobParameters;
 import android.app.job.JobService;
+import android.os.Build;
 import android.os.PersistableBundle;
 import android.util.Log;
 
@@ -62,13 +63,22 @@ public class FetchJobService extends JobService {
 
     @Override
     public boolean onStopJob(final JobParameters params) {
-        Log.d(BackgroundFetch.TAG, "- onStopJob");
-
         PersistableBundle extras = params.getExtras();
         final String taskId = extras.getString(BackgroundFetchConfig.FIELD_TASK_ID);
 
+        // (WO-016) Which run JobScheduler stopped and, from API 31, why (JobParameters.STOP_REASON_*).
+        String msg = "- onStopJob: " + taskId;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            msg += " (stopReason: " + params.getStopReason() + ")";
+        }
+        Log.d(BackgroundFetch.TAG, msg);
+
         BGTask task = BGTask.getTask(taskId);
         if (task != null) {
+            // (WO-016) The stop's timeout is the run's last, so its own 60 s timer must not hand the app another.
+            // The task stays listed and unfinished: the app is still handling this timeout, and its finish(taskId)
+            // must find it, with any completion handler added since.
+            task.cancelTimeout();
             task.onTimeout(getApplicationContext());
         }
         jobFinished(params, false);

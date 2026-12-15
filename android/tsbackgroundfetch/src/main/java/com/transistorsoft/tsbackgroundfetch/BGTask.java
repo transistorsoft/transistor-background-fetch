@@ -107,10 +107,7 @@ public class BGTask {
         if (mFinished) return;
         mFinished = true;
 
-        if (mTimeoutTask != null) {
-            BackgroundFetch.getUiHandler().removeCallbacks(mTimeoutTask);
-            mTimeoutTask = null;
-        }
+        cancelTimeout();
         synchronized (mCompletionHandlers) {
             for (FetchJobService.CompletionHandler handler : mCompletionHandlers) {
                 handler.finish();
@@ -118,6 +115,15 @@ public class BGTask {
             mCompletionHandlers.clear();
         }
         removeTask(mTaskId);
+    }
+
+    // (WO-016) Out of finish(), so that JobScheduler's stop (FetchJobService.onStopJob) can end the run's clock
+    // without finishing the task.
+    void cancelTimeout() {
+        if (mTimeoutTask != null) {
+            BackgroundFetch.getUiHandler().removeCallbacks(mTimeoutTask);
+            mTimeoutTask = null;
+        }
     }
 
     static void reschedule(Context context, BackgroundFetchConfig existing, BackgroundFetchConfig config) {
@@ -198,7 +204,8 @@ public class BGTask {
     }
 
     void onTimeout(Context context) {
-        if (mFinished) return;
+        // (WO-016) One timeout per run: the timer's or JobScheduler's stop's, whichever comes first.
+        if (mFinished || mTimedout) return;
         mTimedout = true;
         Log.d(BackgroundFetch.TAG, "[BGTask] timeout: " + mTaskId);
 

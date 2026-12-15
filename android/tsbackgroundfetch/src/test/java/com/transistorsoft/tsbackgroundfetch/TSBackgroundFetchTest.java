@@ -1,10 +1,14 @@
 package com.transistorsoft.tsbackgroundfetch;
 
 import android.app.ActivityManager;
+import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Looper;
+import android.os.PersistableBundle;
 
+import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 
 import org.junit.After;
@@ -15,9 +19,12 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.lang.reflect.Field;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 @RunWith(RobolectricTestRunner.class)
@@ -655,6 +662,157 @@ public class TSBackgroundFetchTest {
     private void restrictBackground(boolean restricted) {
         ActivityManager activityManager = (ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE);
         shadowOf(activityManager).setBackgroundRestricted(restricted);
+    }
+
+    // =========================================================================
+    //  JobScheduler's stop and the run's BGTask (WO-016)
+    //  A run is delivered through onFetch, as FetchJobService.onStartJob delivers it, with a completion handler
+    //  that counts finishes.  The stop is FetchJobService.onStopJob itself (Robolectric's ShadowJobService takes its
+    //  jobFinished).  The timer is BGTask's own, fired by advancing the main looper.
+    // =========================================================================
+
+    private static final String WO016_TASK = "wo016.task";
+
+    private final AtomicInteger mWO016Fetches = new AtomicInteger(0);
+    private final AtomicInteger mWO016Timeouts = new AtomicInteger(0);
+
+    /** A foreground app, configured for WO016_TASK: a periodic task, so a finish leaves its config. */
+    private BackgroundFetch wo016Configure() {
+        BackgroundFetch adapter = BackgroundFetch.getInstance(mContext);
+        // The constructor posts LifecycleManager's registration with ProcessLifecycleOwner: advancing the looper
+        // would run it, and an onCreate from ProcessLifecycleOwner would make the app headless.
+        BackgroundFetch.getUiHandler().removeCallbacks(LifecycleManager.getInstance());
+        LifecycleManager.getInstance().setHeadless(false);
+        adapter.configure(
+            new BackgroundFetchConfig.Builder()
+                .setTaskId(WO016_TASK)
+                .setIsFetchTask(true)
+                .setMinimumFetchInterval(15)
+                .build(),
+            new BackgroundFetch.Callback() {
+                @Override public void onFetch(String taskId) { mWO016Fetches.incrementAndGet(); }
+                @Override public void onTimeout(String taskId) { mWO016Timeouts.incrementAndGet(); }
+            }
+        );
+        return adapter;
+    }
+
+    private BGTask wo016Run(AtomicInteger finishes) {
+        return new BGTask(mContext, WO016_TASK, finishes::incrementAndGet, BackgroundFetchConfig.FETCH_JOB_ID);
+    }
+
+    /** JobScheduler stops the job running WO016_TASK's run. */
+    private void wo016Stop() {
+        PersistableBundle extras = new PersistableBundle();
+        extras.putString(BackgroundFetchConfig.FIELD_TASK_ID, WO016_TASK);
+        JobParameters params = mock(JobParameters.class);
+        when(params.getExtras()).thenReturn(extras);
+        FetchJobService service = Robolectric.setupService(FetchJobService.class);
+        assertTrue("onStopJob still asks JobScheduler for a reschedule", service.onStopJob(params));
+    }
+
+    private static void wo016Advance(long ms) {
+        shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS);
+    }
+
+    @Test
+    public void testWO016StopThenTimerDeliversOneTimeout() {
+        // The measured order (restricted-settle-android, React Native): the stop, then the run's own timer.
+        BackgroundFetch adapter = wo016Configure();
+        AtomicInteger finishes = new AtomicInteger(0);
+        BGTask task = wo016Run(finishes);
+        adapter.onFetch(task);
+        assertEquals(1, mWO016Fetches.get());
+
+        wo016Advance(28000);  // the capture's stop came 28.4 s after the delivery
+        wo016Stop();
+        assertEquals("the stop's timeout", 1, mWO016Timeouts.get());
+
+        wo016Advance(BGTask.MAX_TIME);
+        assertFalse("still in the foreground", LifecycleManager.getInstance().isHeadless());
+        assertEquals("one timeout per run", 1, mWO016Timeouts.get());
+        assertSame("the stopped run stays listed, for the app's finish", task, BGTask.getTask(WO016_TASK));
+        assertEquals(0, finishes.get());
+    }
+
+    @Test
+    public void testWO016TimerThenStopDeliversOneTimeout() {
+        // The mirror order: the run's own timer, then JobScheduler stops the job.
+        BackgroundFetch adapter = wo016Configure();
+        AtomicInteger finishes = new AtomicInteger(0);
+        BGTask task = wo016Run(finishes);
+        adapter.onFetch(task);
+
+        wo016Advance(BGTask.MAX_TIME);
+        assertFalse("still in the foreground", LifecycleManager.getInstance().isHeadless());
+        assertEquals("the timer's timeout", 1, mWO016Timeouts.get());
+
+        wo016Stop();
+        assertEquals("one timeout per run", 1, mWO016Timeouts.get());
+        assertSame(task, BGTask.getTask(WO016_TASK));
+        assertEquals(0, finishes.get());
+    }
+
+    @Test
+    public void testWO016NewRunReleasesOlderTask() {
+        // Run A is stopped and never finished; then B, the job's next run, arrives.
+        BackgroundFetch adapter = wo016Configure();
+        AtomicInteger finishesA = new AtomicInteger(0);
+        AtomicInteger finishesB = new AtomicInteger(0);
+        BGTask a = wo016Run(finishesA);
+        adapter.onFetch(a);
+        wo016Stop();
+
+        BGTask b = wo016Run(finishesB);
+        adapter.onFetch(b);
+        int finishesAAtB = finishesA.get();
+        BGTask listed = BGTask.getTask(WO016_TASK);
+        adapter.finish(WO016_TASK);
+
+        String listedName = (listed == b) ? "B" : (listed == a) ? "A" : String.valueOf(listed);
+        assertEquals("A is released when B arrives, and the app's finish ends B",
+            "A at B=1 A=1 B=1 listed=B",
+            "A at B=" + finishesAAtB + " A=" + finishesA.get() + " B=" + finishesB.get() + " listed=" + listedName);
+        assertEquals(2, mWO016Fetches.get());
+        assertNull("nothing left listed", BGTask.getTask(WO016_TASK));
+    }
+
+    @Test
+    public void testWO016FinishAfterStopRunsLateHandler() {
+        // A completion handler added after the stop, as React Native's HeadlessTask adds its end handler after
+        // onTimeout returns, runs on the app's finish.
+        BackgroundFetch adapter = wo016Configure();
+        AtomicInteger finishes = new AtomicInteger(0);
+        AtomicInteger late = new AtomicInteger(0);
+        BGTask task = wo016Run(finishes);
+        adapter.onFetch(task);
+        wo016Stop();
+        task.setCompletionHandler(late::incrementAndGet);
+
+        adapter.finish(WO016_TASK);
+        assertEquals(1, finishes.get());
+        assertEquals("the handler added after the stop", 1, late.get());
+        assertNull(BGTask.getTask(WO016_TASK));
+    }
+
+    @Test
+    public void testWO016TimerOnlyDeliversOneTimeout() {
+        // No stop: one timeout at MAX_TIME, nothing re-arms the timer, and a later finish ends the run.
+        BackgroundFetch adapter = wo016Configure();
+        AtomicInteger finishes = new AtomicInteger(0);
+        adapter.onFetch(wo016Run(finishes));
+
+        wo016Advance(BGTask.MAX_TIME - 1);
+        assertEquals("not before MAX_TIME", 0, mWO016Timeouts.get());
+        wo016Advance(1);
+        assertFalse("still in the foreground", LifecycleManager.getInstance().isHeadless());
+        assertEquals(1, mWO016Timeouts.get());
+        wo016Advance(BGTask.MAX_TIME);
+        assertEquals(1, mWO016Timeouts.get());
+
+        adapter.finish(WO016_TASK);
+        assertEquals(1, finishes.get());
+        assertNull(BGTask.getTask(WO016_TASK));
     }
 
     // =========================================================================

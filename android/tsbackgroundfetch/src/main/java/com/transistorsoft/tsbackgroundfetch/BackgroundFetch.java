@@ -233,6 +233,14 @@ public class BackgroundFetch {
     }
 
     void onFetch(final BGTask task) {
+        // (WO-016) A run of this taskId still listed is over: JobScheduler never runs one job twice at once, and an
+        // alarm run's wake lock lapsed at MAX_TIME + 4 s.  Release it, or the app's finish(taskId) would find it
+        // instead of this run.  BGTask.finish(), not finish(taskId), which would end a one-shot's config.
+        BGTask previous = BGTask.getTask(task.getTaskId());
+        if (previous != null) {
+            Log.d(TAG, "- Releasing the previous run, never finished: " + task.getTaskId());
+            previous.finish();
+        }
         BGTask.addTask(task);
         Log.d(TAG, "- Background Fetch event received: " + task.getTaskId());
         synchronized (mConfig) {
