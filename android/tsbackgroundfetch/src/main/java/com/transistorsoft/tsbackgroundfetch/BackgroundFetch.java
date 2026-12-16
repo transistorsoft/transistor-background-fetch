@@ -11,8 +11,10 @@ import android.os.Looper;
 import android.util.Log;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -76,6 +78,9 @@ public class BackgroundFetch {
     private BackgroundFetch.Callback mFetchCallback;
 
     private final Map<String, BackgroundFetchConfig> mConfig = new HashMap<>();
+    // (WO-019) The taskIds whose run JobScheduler stopped and will run again (FetchJobService.onStopJob), until that
+    // run reaches doFetch.  Under mConfig's lock.  In memory only: a new process reloads a persisted config (onFetch).
+    private final Set<String> mRetryPending = new HashSet<>();
 
     private BackgroundFetch(Context context) {
         mContext = context;
@@ -161,6 +166,7 @@ public class BackgroundFetch {
                 }
                 BGTask.clear();
                 mConfig.clear();
+                mRetryPending.clear();      // (WO-019) their jobs are cancelled: no retry is coming
             }
         } else {
             BGTask task = BGTask.getTask(taskId);
@@ -173,6 +179,7 @@ public class BackgroundFetch {
                 config.destroy(mContext);
                 synchronized (mConfig) {
                     mConfig.remove(taskId);
+                    mRetryPending.remove(taskId);   // (WO-019) its job is cancelled: no retry is coming
                 }
             }
         }
@@ -189,6 +196,8 @@ public class BackgroundFetch {
                 }
                 BGTask.cancel(mContext, existing.getTaskId(), existing.getJobId());
             }
+            // (WO-019) The new job replaces any retry JobScheduler held: a finish of its run ends a one-shot.
+            mRetryPending.remove(config.getTaskId());
             config.save(mContext);
             mConfig.put(config.getTaskId(), config);
         }
@@ -207,10 +216,29 @@ public class BackgroundFetch {
         BackgroundFetchConfig config = getConfig(taskId);
 
         if ((config != null) && !config.getPeriodic()) {
+            // (WO-019) JobScheduler stopped a run of this one-shot and will run it again: that run needs the config.
+            // The finish of a run that was not stopped ends the one-shot, whether this finish is the app's or the SDK's.
+            if (isRetryPending(taskId)) {
+                Log.d(TAG, "- Keeping the config of " + taskId + ": JobScheduler stopped its run and will run it again");
+                return;
+            }
             config.destroy(mContext);
             synchronized (mConfig) {
                 mConfig.remove(taskId);
             }
+        }
+    }
+
+    // (WO-019) FetchJobService.onStopJob, for a run it found listed: JobScheduler will run the job again.
+    void markRetryPending(String taskId) {
+        synchronized (mConfig) {
+            mRetryPending.add(taskId);
+        }
+    }
+
+    private boolean isRetryPending(String taskId) {
+        synchronized (mConfig) {
+            return mRetryPending.contains(taskId);
         }
     }
 
@@ -285,8 +313,17 @@ public class BackgroundFetch {
         BackgroundFetchConfig config = getConfig(task.getTaskId());
 
         if (config == null) {
+            // (WO-019) End the run onFetch listed, then cancel its job: JobScheduler's stop for that cancel, or on
+            // AlarmManager the run's own timer, would otherwise hand the app a timeout for a run it never got.  The
+            // cancel keeps an orphaned periodic job or repeating alarm from coming back.
+            Log.w(TAG, "- No config for " + task.getTaskId() + ": its run goes no further, and its job is cancelled");
+            task.finish();
             BGTask.cancel(mContext, task.getTaskId(), task.getJobId());
             return;
+        }
+        // (WO-019) A run JobScheduler held for a stopped one is delivered here: from now on a finish ends a one-shot.
+        synchronized (mConfig) {
+            mRetryPending.remove(task.getTaskId());
         }
 
         if (!LifecycleManager.getInstance().isHeadless()) {

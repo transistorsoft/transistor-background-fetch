@@ -75,6 +75,9 @@ public class FetchJobService extends JobService {
 
         BGTask task = BGTask.getTask(taskId);
         if (task != null) {
+            // (WO-019) `true`, below, has JobScheduler run this job again, and that run needs the task's config: a
+            // finish(taskId) before it, in the app's onTimeout or the SDK's grace, must not end a one-shot.
+            BackgroundFetch.getInstance(getApplicationContext()).markRetryPending(taskId);
             // (WO-016) The stop's timeout is the run's last, so its own 60 s timer must not hand the app another.
             // The task stays listed and unfinished: the app is still handling this timeout, and its finish(taskId)
             // must find it, with any completion handler added since.
