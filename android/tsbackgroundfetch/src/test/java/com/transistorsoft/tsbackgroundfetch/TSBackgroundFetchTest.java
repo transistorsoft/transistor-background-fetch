@@ -659,6 +659,41 @@ public class TSBackgroundFetchTest {
         assertEquals(BackgroundFetch.STATUS_DENIED, adapter.status());
     }
 
+    @Test
+    @Config(sdk = 28)
+    public void testWO015StatusDeniedAtApi28WhenRestricted() {
+        // (WO-015) Catches a guard written SDK_INT > P: API 28 itself would then answer AVAILABLE.
+        assertEquals("the sandbox runs API 28", 28, android.os.Build.VERSION.SDK_INT);
+        restrictBackground(true);
+        BackgroundFetch adapter = BackgroundFetch.getInstance(mContext);
+        assertEquals(BackgroundFetch.STATUS_DENIED, adapter.status());
+    }
+
+    @Test
+    public void testWO015StatusFollowsRestrictionOnSameInstance() {
+        // (WO-015) Catches a status() that caches its first answer: the restriction can be lifted, and set again.
+        BackgroundFetch adapter = BackgroundFetch.getInstance(mContext);
+        restrictBackground(true);
+        assertEquals("restricted", BackgroundFetch.STATUS_DENIED, adapter.status());
+
+        restrictBackground(false);
+        assertSame("getInstance() keeps the same adapter", adapter, BackgroundFetch.getInstance(mContext));
+        assertEquals("lifted", BackgroundFetch.STATUS_AVAILABLE, adapter.status());
+
+        restrictBackground(true);
+        assertEquals("restricted again", BackgroundFetch.STATUS_DENIED, adapter.status());
+    }
+
+    @Test
+    public void testWO015StatusAvailableWithoutActivityManager() {
+        // (WO-015) Catches a status() without its null check, which would throw NullPointerException here.
+        shadowOf(RuntimeEnvironment.getApplication()).removeSystemService(Context.ACTIVITY_SERVICE);
+        assertNull("the adapter's context has no ActivityManager",
+            mContext.getApplicationContext().getSystemService(Context.ACTIVITY_SERVICE));
+        BackgroundFetch adapter = BackgroundFetch.getInstance(mContext);
+        assertEquals(BackgroundFetch.STATUS_AVAILABLE, adapter.status());
+    }
+
     private void restrictBackground(boolean restricted) {
         ActivityManager activityManager = (ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE);
         shadowOf(activityManager).setBackgroundRestricted(restricted);
