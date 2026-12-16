@@ -22,6 +22,13 @@
   and a run that lasted 10 minutes or more counted as a timed-out job against the app's JobScheduler quota. A
   `finish(taskId)` that the app calls later does nothing. A run that JobScheduler stops therefore stays open for the
   app's `finish(taskId)` for those 5 s, no longer until the next run of its taskId (WO-017).
+* [Fixed] A one-shot task (`scheduleTask`, `periodic: false`) whose run JobScheduler stops is delivered again when
+  JobScheduler runs it again, so a one-shot's `onTimeout` is not always its last event. A `finish(taskId)` of the
+  stopped run, the app's own in `onTimeout` (as each plugin's default `onTimeout` does) or the SDK's 5 s after the
+  timeout (above), ended the task: JobScheduler's next run of it was then cancelled as it started, and the app got an
+  `onTimeout` for a run it never received. The finish of a run that was not stopped ends the task, as before, and
+  `stop(taskId)` now cancels a run that JobScheduler still holds. A run that arrives for a task the SDK no longer has
+  ends there, with a warning, and the app gets no `onTimeout` for it (WO-019).
 
 ## 4.1.0 &mdash; 2026-04-15
 * Upgrade build/publish pipeline; Sonatype Central Portal

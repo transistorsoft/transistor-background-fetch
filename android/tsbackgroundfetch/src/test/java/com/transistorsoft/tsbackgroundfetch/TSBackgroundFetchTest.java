@@ -935,6 +935,214 @@ public class TSBackgroundFetchTest {
     }
 
     // =========================================================================
+    //  A stopped one-shot keeps its config until JobScheduler's retry of it is delivered (WO-019)
+    //  onStopJob returns true, so JobScheduler runs the job again, and that run needs the task's config.  A
+    //  finish(taskId) before it, the app's in onTimeout or the SDK's grace (WO-017), must not end the one-shot.
+    //  WO-016's foreground app, with a one-shot from scheduleTask: its runs carry the config's job id, and the stop is
+    //  FetchJobService.onStopJob itself.
+    // =========================================================================
+
+    private static final String WO019_TASK = "wo019.oneshot";
+    // BackgroundFetchConfig.getJobId() of a task that is neither the fetch task nor on AlarmManager.
+    private static final int WO019_JOB_ID = WO019_TASK.hashCode();
+
+    private final AtomicInteger mWO019Fetches = new AtomicInteger(0);
+    private final AtomicInteger mWO019Timeouts = new AtomicInteger(0);
+    private boolean mWO019FinishOnTimeout = false;
+
+    /** WO-016's foreground app, then WO019_TASK: a one-shot, so a finish(taskId) ends its config. */
+    private BackgroundFetch wo019Schedule() {
+        final BackgroundFetch adapter = BackgroundFetch.getInstance(mContext);
+        BackgroundFetch.getUiHandler().removeCallbacks(LifecycleManager.getInstance());
+        LifecycleManager.getInstance().setHeadless(false);
+        adapter.configure(
+            new BackgroundFetchConfig.Builder()
+                .setTaskId("wo019.fetch")
+                .setIsFetchTask(true)
+                .setMinimumFetchInterval(15)
+                .build(),
+            new BackgroundFetch.Callback() {
+                @Override public void onFetch(String taskId) { mWO019Fetches.incrementAndGet(); }
+                @Override public void onTimeout(String taskId) {
+                    mWO019Timeouts.incrementAndGet();
+                    // Each plugin's default onTimeout, and what the plugins' docs ask of an app.
+                    if (mWO019FinishOnTimeout) adapter.finish(taskId);
+                }
+            }
+        );
+        adapter.scheduleTask(
+            new BackgroundFetchConfig.Builder()
+                .setTaskId(WO019_TASK)
+                .setDelay(20000)
+                .setPeriodic(false)
+                .build()
+        );
+        assertTrue("scheduleTask registered the one-shot's job", wo019JobPending());
+        return adapter;
+    }
+
+    private BGTask wo019Run(AtomicInteger finishes) {
+        return new BGTask(mContext, WO019_TASK, finishes::incrementAndGet, WO019_JOB_ID);
+    }
+
+    /** JobScheduler stops the job running WO019_TASK's run, as wo016Stop. */
+    private void wo019Stop() {
+        PersistableBundle extras = new PersistableBundle();
+        extras.putString(BackgroundFetchConfig.FIELD_TASK_ID, WO019_TASK);
+        JobParameters params = mock(JobParameters.class);
+        when(params.getExtras()).thenReturn(extras);
+        FetchJobService service = Robolectric.setupService(FetchJobService.class);
+        assertTrue("onStopJob asks JobScheduler to run the job again", service.onStopJob(params));
+    }
+
+    private boolean wo019JobPending() {
+        JobScheduler jobScheduler = (JobScheduler) mContext.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        return jobScheduler.getPendingJob(WO019_JOB_ID) != null;
+    }
+
+    /** Whether the one-shot is still persisted: the list a new process's onFetch reloads (BackgroundFetchConfig.load). */
+    private boolean wo019Persisted() {
+        return mContext.getSharedPreferences(BackgroundFetch.TAG, 0)
+                .getStringSet("tasks", new java.util.HashSet<String>()).contains(WO019_TASK);
+    }
+
+    /** WO019_TASK as the app and JobScheduler see it, in one line, so that a red names every part of it. */
+    private String wo019State(BackgroundFetch adapter) {
+        return "config=" + (adapter.getConfig(WO019_TASK) != null ? "yes" : "no")
+                + " persisted=" + (wo019Persisted() ? "yes" : "no")
+                + " job=" + (wo019JobPending() ? "pending" : "none")
+                + " fetches=" + mWO019Fetches.get()
+                + " timeouts=" + mWO019Timeouts.get();
+    }
+
+    @Test
+    public void testWO019GraceFinishKeepsStoppedOneShot() {
+        // restricted-settle-android's withheld step: JobScheduler stops the run, the app never finishes it, and the
+        // SDK's grace does.  JobScheduler's retry must find the config.
+        BackgroundFetch adapter = wo019Schedule();
+        AtomicInteger finishes = new AtomicInteger(0);
+        adapter.onFetch(wo019Run(finishes));
+        wo016Advance(28000);  // the capture's stop came 28.2 s after the delivery
+        wo019Stop();
+        wo016Advance(BGTask.FINISH_GRACE_TIME);
+        assertEquals("the SDK's finish", 1, finishes.get());
+        assertNull(BGTask.getTask(WO019_TASK));
+        String afterGrace = wo019State(adapter);
+
+        adapter.onFetch(wo019Run(new AtomicInteger(0)));
+        assertEquals("the config outlives the grace, and the retry is delivered with its job kept",
+            "grace: config=yes persisted=yes job=pending fetches=1 timeouts=1"
+                + " | retry: config=yes persisted=yes job=pending fetches=2 timeouts=1",
+            "grace: " + afterGrace + " | retry: " + wo019State(adapter));
+    }
+
+    @Test
+    public void testWO019AppFinishOnTimeoutKeepsStoppedOneShot() {
+        // The app finishes the stopped run in its onTimeout, as each plugin's default onTimeout does: the grace's end
+        // to the config, from the app, and with or without WO-017.
+        mWO019FinishOnTimeout = true;
+        BackgroundFetch adapter = wo019Schedule();
+        AtomicInteger finishes = new AtomicInteger(0);
+        adapter.onFetch(wo019Run(finishes));
+        wo016Advance(28000);
+        wo019Stop();
+        assertEquals("the app's finish, in onTimeout", 1, finishes.get());
+        wo016Advance(BGTask.FINISH_GRACE_TIME);
+        String afterTimeout = wo019State(adapter);
+
+        adapter.onFetch(wo019Run(new AtomicInteger(0)));
+        assertEquals("the app's finish keeps the config, and the retry is delivered with its job kept",
+            "timeout: config=yes persisted=yes job=pending fetches=1 timeouts=1"
+                + " | retry: config=yes persisted=yes job=pending fetches=2 timeouts=1",
+            "timeout: " + afterTimeout + " | retry: " + wo019State(adapter));
+    }
+
+    @Test
+    public void testWO019LateFinishKeepsStoppedOneShot() {
+        // The app's finish(taskId) comes after the grace finished the run, so it finds nothing listed: the finish of a
+        // frozen WebView page's timer, or of React Native's, runs only once the app is opened again (WO-017).
+        BackgroundFetch adapter = wo019Schedule();
+        AtomicInteger finishes = new AtomicInteger(0);
+        adapter.onFetch(wo019Run(finishes));
+        wo019Stop();
+        wo016Advance(BGTask.FINISH_GRACE_TIME);
+        assertNull("the grace finished the run", BGTask.getTask(WO019_TASK));
+        adapter.finish(WO019_TASK);
+        assertEquals("the late finish adds nothing to the run", 1, finishes.get());
+        String afterLate = wo019State(adapter);
+
+        adapter.onFetch(wo019Run(new AtomicInteger(0)));
+        assertEquals("the late finish keeps the config, and the retry is delivered with its job kept",
+            "late finish: config=yes persisted=yes job=pending fetches=1 timeouts=1"
+                + " | retry: config=yes persisted=yes job=pending fetches=2 timeouts=1",
+            "late finish: " + afterLate + " | retry: " + wo019State(adapter));
+    }
+
+    @Test
+    public void testWO019NoConfigRunHandsNoTimeout() {
+        // A run arrives for a taskId that has no config: here a one-shot that a finish(taskId) ended while JobScheduler
+        // still held its job.  doFetch cancels the job, and must end the run it was handed: JobScheduler's stop for
+        // that cancel, or the run's own timer, would hand the app a timeout for a run it never got.
+        BackgroundFetch adapter = wo019Schedule();
+        adapter.finish(WO019_TASK);
+        assertNull("no stop: the finish ends the one-shot", adapter.getConfig(WO019_TASK));
+        assertTrue("its job is still with JobScheduler", wo019JobPending());
+
+        AtomicInteger finishes = new AtomicInteger(0);
+        adapter.onFetch(wo019Run(finishes));
+        String afterRun = "listed=" + (BGTask.getTask(WO019_TASK) != null ? "yes" : "no")
+                + " finishes=" + finishes.get() + " job=" + (wo019JobPending() ? "pending" : "none");
+        wo019Stop();  // JobScheduler's stop for the cancel (stopReason 1)
+        wo016Advance(BGTask.MAX_TIME + BGTask.FINISH_GRACE_TIME);
+        assertEquals("the run is ended and its job cancelled; neither the stop nor the timer hands a timeout",
+            "run: listed=no finishes=1 job=none | after: fetches=0 timeouts=0 finishes=1",
+            "run: " + afterRun + " | after: fetches=" + mWO019Fetches.get() + " timeouts=" + mWO019Timeouts.get()
+                + " finishes=" + finishes.get());
+    }
+
+    @Test
+    public void testWO019RetryFinishEndsOneShot() {
+        // The retry is not stopped: its finish ends the one-shot, as the finish of any run that was not stopped does.
+        BackgroundFetch adapter = wo019Schedule();
+        adapter.onFetch(wo019Run(new AtomicInteger(0)));
+        wo019Stop();
+        wo016Advance(BGTask.FINISH_GRACE_TIME);
+        AtomicInteger retryFinishes = new AtomicInteger(0);
+        adapter.onFetch(wo019Run(retryFinishes));
+        adapter.finish(WO019_TASK);
+        assertEquals("the app's finish ends the retry", 1, retryFinishes.get());
+        assertNull(BGTask.getTask(WO019_TASK));
+        assertNull("and the one-shot", adapter.getConfig(WO019_TASK));
+        assertFalse("its persisted copy too", wo019Persisted());
+    }
+
+    @Test
+    public void testWO019TimerTimeoutEndsOneShot() {
+        // No stop: the run's own timer times it out, and no retry is coming.  The grace's finish ends the one-shot.
+        BackgroundFetch adapter = wo019Schedule();
+        AtomicInteger finishes = new AtomicInteger(0);
+        adapter.onFetch(wo019Run(finishes));
+        wo016Advance(BGTask.MAX_TIME + BGTask.FINISH_GRACE_TIME);
+        assertEquals("the timer's timeout", 1, mWO019Timeouts.get());
+        assertEquals("the SDK's finish", 1, finishes.get());
+        assertNull("ends the one-shot", adapter.getConfig(WO019_TASK));
+        assertFalse("its persisted copy too", wo019Persisted());
+    }
+
+    @Test
+    public void testWO019StopCancelsHeldRetry() {
+        // The app stops the task while JobScheduler holds a retry of its stopped run.  stop(taskId) cancels only the
+        // job of a config it finds, so the kept config is what lets it cancel the retry.
+        BackgroundFetch adapter = wo019Schedule();
+        adapter.onFetch(wo019Run(new AtomicInteger(0)));
+        wo019Stop();
+        wo016Advance(BGTask.FINISH_GRACE_TIME);
+        adapter.stop(WO019_TASK);
+        assertEquals("stop(taskId) cancels the held retry and ends the one-shot",
+            "config=no persisted=no job=none fetches=1 timeouts=1", wo019State(adapter));
+    }
+
+    // =========================================================================
     //  BGTask — toMap / toJson
     // =========================================================================
 
