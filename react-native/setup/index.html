@@ -3212,6 +3212,31 @@ Enable:</p>
 <p class="admonition-title">Warning</p>
 <p>A task identifier can be any string you wish, but it <strong>must</strong> be prefixed with <code>com.transistorsoft.</code>.</p>
 </div>
+<!-- (WO-001) SDK 50's expo-modules-autolinking 1.10.x reads extraPods from expo-build-properties' entry in the app config, not from ios/Podfile.properties.json, where the config plugin writes it (bg-forge WO-217). -->
+<h3 id="expo-sdk-50-the-specs-repo">Expo SDK 50: the specs repo<a class="headerlink" href="#expo-sdk-50-the-specs-repo" title="Permanent link">&para;</a></h3>
+<p>CocoaPods trunk has taken no new versions since December 2, 2026, so TSBackgroundFetch releases after 4.2.1 are published to Transistor Software's specs repo. From plugin 4.5.2, the config plugin adds that repo for TSBackgroundFetch during <code>expo prebuild</code>: Expo SDK 51 and later need nothing more.</p>
+<p>Expo SDK 50 ignores the plugin's entry and stays on TSBackgroundFetch 4.2.1. To take a later release, add the entry yourself, to <a href="https://docs.expo.dev/versions/latest/sdk/build-properties/"><code>expo-build-properties</code></a>' <code>ios.extraPods</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;expo&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;plugins&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="s2">&quot;react-native-background-fetch&quot;</span><span class="p">,</span>
+<span class="hll"><span class="w">      </span><span class="p">[</span>
+</span><span class="hll"><span class="w">        </span><span class="s2">&quot;expo-build-properties&quot;</span><span class="p">,</span>
+</span><span class="hll"><span class="w">        </span><span class="p">{</span>
+</span><span class="hll"><span class="w">          </span><span class="nt">&quot;ios&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span class="hll"><span class="w">            </span><span class="nt">&quot;extraPods&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span class="hll"><span class="w">              </span><span class="p">{</span>
+</span><span class="hll"><span class="w">                </span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;TSBackgroundFetch&quot;</span><span class="p">,</span>
+</span><span class="hll"><span class="w">                </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://github.com/transistorsoft/Specs.git&quot;</span>
+</span><span class="hll"><span class="w">              </span><span class="p">}</span>
+</span><span class="hll"><span class="w">            </span><span class="p">]</span>
+</span><span class="hll"><span class="w">          </span><span class="p">}</span>
+</span><span class="hll"><span class="w">        </span><span class="p">}</span>
+</span><span class="hll"><span class="w">      </span><span class="p">]</span>
+</span><span class="w">    </span><span class="p">]</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
 <h3 id="prebuild">Prebuild<a class="headerlink" href="#prebuild" title="Permanent link">&para;</a></h3>
 <p>You must rebuild for the added plugins to be evaluated.</p>
 <p>If you're developing locally:</p>
