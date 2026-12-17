@@ -3232,11 +3232,15 @@
 <div class="highlight"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="nx">STATUS_DENIED</span><span class="o">:</span><span class="w"> </span><span class="kt">BackgroundFetchStatus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
 </code></pre></div>
 <p>The user explicitly disabled background behavior for this app or for the whole system.</p>
+<p>On Android 9+, the user has restricted the app's background activity. From about a minute after the app leaves
+the foreground, Android then runs none of its fetch events or scheduled tasks, and it runs the ones it held as
+soon as the user lifts the restriction.</p>
 <h2 id="status_restricted">STATUS_RESTRICTED<a class="headerlink" href="#status_restricted" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="nx">STATUS_RESTRICTED</span><span class="o">:</span><span class="w"> </span><span class="kt">BackgroundFetchStatus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
 </code></pre></div>
 <p>Background fetch updates are unavailable and the user cannot enable them again
 (e.g. parental controls are in effect).</p>
+<p>iOS only: Android never answers it.</p>
 
 
 

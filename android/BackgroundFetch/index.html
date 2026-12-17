@@ -3319,6 +3319,11 @@
 <p>Configure the plugin and begin listening for background-fetch events.</p>
 <p>Calling <code>configure</code> automatically starts background-fetch (equivalent to calling
 <a href="#start">BackgroundFetch.start</a> immediately after configuration).</p>
+<p>On Android, when the user has restricted the app's background activity (Android 9+), <code>configure</code>
+still schedules the fetch, and from tsbackgroundfetch 4.1.2 <a href="#status">BackgroundFetch.status</a> answers
+<a href="../BackgroundFetchStatus/#status_denied">BackgroundFetchStatus.STATUS_DENIED</a> (<code>1</code>). The plugins' <code>configure</code> passes that status on:
+React Native, Capacitor and Flutter resolve with it, and Cordova rejects with it (React Native and
+Capacitor from their next releases).</p>
 <p>The <a href="../BackgroundFetchConfig/#minimumfetchinterval">BackgroundFetchConfig.minimumFetchInterval</a> option controls how frequently
 iOS will wake your app in the background.  Android uses <code>JobScheduler</code> (or
 <code>AlarmManager</code> when <a href="../BackgroundFetchConfig/#forcealarmmanager">forceAlarmManager</a> is <code>true</code>) and supports
@@ -3356,8 +3361,9 @@ do so will result in the OS throttling future background events for your app.</p
 Failure to call <code>finish</code> has serious consequences:</p>
 <ul>
 <li><strong>iOS</strong> — The OS may terminate your app and penalise future background-wake frequency.</li>
-<li><strong>Android</strong> — The <code>JobScheduler</code> job will not be considered complete and the OS may
-  throttle or block future executions.</li>
+<li><strong>Android</strong> — The <code>JobScheduler</code> job stays open, holding a wake lock, and the OS may
+  throttle or block future executions. From tsbackgroundfetch 4.1.2, except in a headless
+  task, the SDK finishes a job still open 5 seconds after its timeout, and logs a warning.</li>
 </ul>
 </div>
 <p>Always call <code>finish</code> as quickly as possible, even when your task encounters an error.
@@ -3438,7 +3444,11 @@ each <code>taskId</code> in your app's <code>Info.plist</code> under <code>BGTas
 before calling <code>scheduleTask</code>.</p>
 <h3 id="android">Android<a class="headerlink" href="#android" title="Permanent link">&para;</a></h3>
 <p>Android uses <code>JobScheduler</code> (or <code>AlarmManager</code> when <a href="../BackgroundFetchConfig/#forcealarmmanager">forceAlarmManager</a>
-is <code>true</code>) and supports all <a href="../BackgroundFetchConfig/">AbstractConfig</a> scheduling constraints.
+is <code>true</code>) and supports all <a href="../BackgroundFetchConfig/">AbstractConfig</a> scheduling constraints.</p>
+<p>When <code>JobScheduler</code> stops a one-shot task's run before you finish it, you get that run's
+timeout. Finish it as usual: from tsbackgroundfetch 4.1.2, <code>JobScheduler</code> runs the task again
+later and that run reaches your event callback, so a one-shot task's timeout is not always its
+last event.
 <strong>One-shot task</strong></p>
 <div class="highlight"><pre><span></span><code><span class="kd">val</span><span class="w"> </span><span class="nv">task</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BackgroundFetchConfig</span><span class="p">.</span><span class="na">Builder</span><span class="p">()</span>
 <span class="w">    </span><span class="p">.</span><span class="na">setTaskId</span><span class="p">(</span><span class="s">&quot;com.transistorsoft.customtask&quot;</span><span class="p">)</span>
@@ -3475,29 +3485,28 @@ only after a previous call to <a href="#stop">BackgroundFetch.stop</a>.
 <tr>
 <td><code>0</code></td>
 <td><a href="../BackgroundFetchStatus/#status_restricted">BackgroundFetchStatus.STATUS_RESTRICTED</a></td>
-<td>Background fetch updates are unavailable and the user cannot enable them again (e.g. parental controls).</td>
+<td>Background fetch updates are unavailable and the user cannot enable them again (e.g. parental controls). iOS only: Android never answers it.</td>
 </tr>
 <tr>
 <td><code>1</code></td>
 <td><a href="../BackgroundFetchStatus/#status_denied">BackgroundFetchStatus.STATUS_DENIED</a></td>
-<td>The user explicitly disabled background behavior for this app or the whole system.</td>
+<td>The user explicitly disabled background behavior for this app or the whole system. On Android 9+, the user has restricted the app's background activity: from about a minute after the app leaves the foreground, Android runs none of its fetch events or scheduled tasks.</td>
 </tr>
 <tr>
 <td><code>2</code></td>
 <td><a href="../BackgroundFetchStatus/#status_available">BackgroundFetchStatus.STATUS_AVAILABLE</a></td>
 <td>Background fetch is available and enabled.</td>
 </tr>
-<tr>
-<td><strong>Example</strong></td>
-<td></td>
-<td></td>
-</tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><span class="c1">// Android has no per-app switch — status() is always STATUS_AVAILABLE (2).</span>
+<p>On Android, <code>STATUS_DENIED</code> when the user has restricted the app's background activity (Android 9+), and
+<code>STATUS_AVAILABLE</code> otherwise. Before tsbackgroundfetch 4.1.2, Android answered <code>STATUS_AVAILABLE</code> always.
+<strong>Example</strong></p>
+<div class="highlight"><pre><span></span><code><span class="c1">// tsbackgroundfetch 4.1.2+: STATUS_DENIED (1) when the user has restricted the app&#39;s background activity (Android 9+).</span>
 <span class="kd">val</span><span class="w"> </span><span class="nv">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BackgroundFetch</span><span class="p">.</span><span class="na">getInstance</span><span class="p">(</span><span class="n">context</span><span class="p">).</span><span class="na">status</span><span class="p">()</span>
-<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">BackgroundFetch</span><span class="p">.</span><span class="na">STATUS_AVAILABLE</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="n">Log</span><span class="p">.</span><span class="na">d</span><span class="p">(</span><span class="n">TAG</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Background fetch available&quot;</span><span class="p">)</span>
+<span class="k">when</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">BackgroundFetch</span><span class="p">.</span><span class="na">STATUS_AVAILABLE</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Log</span><span class="p">.</span><span class="na">d</span><span class="p">(</span><span class="n">TAG</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Background fetch available&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="n">BackgroundFetch</span><span class="p">.</span><span class="na">STATUS_DENIED</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Log</span><span class="p">.</span><span class="na">d</span><span class="p">(</span><span class="n">TAG</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Background activity restricted by the user&quot;</span><span class="p">)</span>
 <span class="p">}</span>
 </code></pre></div>
 <h2 id="stop">stop<a class="headerlink" href="#stop" title="Permanent link">&para;</a></h2>

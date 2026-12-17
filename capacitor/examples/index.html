@@ -3286,9 +3286,17 @@
 <span class="w">    </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s2">&quot;[BackgroundFetch] TIMEOUT:&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">taskId</span><span class="p">);</span>
 <span class="w">    </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
 <span class="w">  </span><span class="p">}</span>
-<span class="p">);</span>
+<span class="p">).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s2">&quot;[BackgroundFetch] configure() rejected:&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">status</span><span class="p">();</span>
+<span class="p">});</span>
 <span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s2">&quot;[BackgroundFetch] configure status:&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">status</span><span class="p">);</span>
 </code></pre></div>
+<!-- (WO-017) -->
+<div class="admonition warning">
+<p class="admonition-title">Android: the page is frozen in the background</p>
+<p>Up to plugin 8.2.0, set <code>android.useLegacyBridge: true</code>, or your callbacks wait until the user opens your app; from 8.2.1, set it only if your callbacks await plugin calls. A minute after your app leaves the screen, Android's WebView freezes your page: timers and network responses then wait for the user too, so call <code>finish(taskId)</code> in your timeout callback before any <code>await</code>. See <a href="../setup/#uselegacybridge">Setup</a>.</p>
+</div>
 <h2 id="scheduling-a-custom-task">Scheduling a Custom Task<a class="headerlink" href="#scheduling-a-custom-task" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">scheduleTask</span><span class="p">({</span>
 <span class="w">  </span><span class="nx">taskId</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;com.example.my-custom-task&quot;</span><span class="p">,</span>
@@ -3296,6 +3304,8 @@
 <span class="w">  </span><span class="nx">periodic</span><span class="o">:</span><span class="w"> </span><span class="kt">false</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">forceAlarmManager</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">requiredNetworkType</span><span class="o">:</span><span class="w"> </span><span class="kt">BackgroundFetch.NETWORK_TYPE_ANY</span><span class="p">,</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s2">&quot;[BackgroundFetch] scheduleTask() rejected:&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 <p>All scheduled tasks fire into the same callback provided to <code>configure</code>.  Use a <code>switch</code> statement to route by <code>taskId</code>:</p>
@@ -3314,7 +3324,10 @@
 <span class="w">  </span><span class="k">async</span><span class="w"> </span><span class="p">(</span><span class="nx">taskId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
 <span class="w">  </span><span class="p">}</span>
-<span class="p">);</span>
+<span class="p">).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s2">&quot;[BackgroundFetch] configure() rejected:&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">status</span><span class="p">();</span>
+<span class="p">});</span>
 </code></pre></div>
 <h2 id="headless-task-android">Headless Task (Android)<a class="headerlink" href="#headless-task-android" title="Permanent link">&para;</a></h2>
 <p>When the app is terminated, Android can continue executing background-fetch events via a custom Java class.</p>
@@ -3350,7 +3363,7 @@
 Requires <a href="../BackgroundFetchConfig/#stoponterminate">stopOnTerminate</a> <code>false</code> and <a href="../BackgroundFetchConfig/#enableheadless">enableHeadless</a> <code>true</code>.</p>
 </div>
 <h2 id="checking-status">Checking Status<a class="headerlink" href="#checking-status" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">status</span><span class="p">;</span>
+<div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">status</span><span class="p">();</span>
 
 <span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">status</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">case</span><span class="w"> </span><span class="nx">BackgroundFetch.STATUS_AVAILABLE</span><span class="o">:</span>

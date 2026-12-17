@@ -3129,8 +3129,28 @@
 </div>
 <h3 id="ios-setup">iOS Setup<a class="headerlink" href="#ios-setup" title="Permanent link">&para;</a></h3>
 <h4 id="cocoapods">CocoaPods<a class="headerlink" href="#cocoapods" title="Permanent link">&para;</a></h4>
+<p>At the top of <code>ios/Podfile</code>, add Transistor Software's specs repo and CocoaPods trunk:</p>
+<div class="highlight"><pre><span></span><code><span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://github.com/transistorsoft/Specs.git&#39;</span>
+<span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://cdn.cocoapods.org/&#39;</span>
+</code></pre></div>
+<p>CocoaPods trunk has accepted no new versions since December 2, 2026, so TSBackgroundFetch versions after 4.2.1 are
+published to Transistor Software's own specs repo. Without the first line, CocoaPods stays on TSBackgroundFetch 4.2.1,
+with no error or warning. Keep the second line too: once a Podfile names a source, CocoaPods stops adding trunk by
+itself, and the pods your app gets from trunk would go missing. Transistor Software's background-geolocation setup
+adds the same two lines: a Podfile that has them already needs nothing more.</p>
+<p><strong>Upgrading from an earlier version:</strong> <code>pod install</code> keeps the TSBackgroundFetch version in your <code>Podfile.lock</code>. To
+take the latest, run this once, in the folder that holds the Podfile:</p>
+<div class="highlight"><pre><span></span><code>pod<span class="w"> </span>update<span class="w"> </span>TSBackgroundFetch
+</code></pre></div>
+<p>Then install the pods:</p>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>ios<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pod<span class="w"> </span>install
 </code></pre></div>
+<h4 id="one-package-manager">One package manager<a class="headerlink" href="#one-package-manager" title="Permanent link">&para;</a></h4>
+<p>Get TSBackgroundFetch from one package manager only: Swift Package Manager or CocoaPods, never both in one app. An app
+that gets it from both carries two copies, which can crash it at launch.</p>
+<p><code>react-native-background-geolocation</code> gets TSBackgroundFetch too: use its 5.9.0 or later. From 5.9.0 it ships
+<code>ios/Package.swift</code>, so in React Native's Swift Package Manager app mode both plugins share one TSBackgroundFetch.
+Its earlier versions require TSBackgroundFetch 4.1 or earlier, which this plugin no longer accepts.</p>
 <h4 id="background-modes">Background Modes<a class="headerlink" href="#background-modes" title="Permanent link">&para;</a></h4>
 <p>In Xcode, select your project root → <strong>Signing &amp; Capabilities</strong> → <strong>+ Capability</strong> → <strong>Background Modes</strong>.
 Enable:</p>

@@ -1127,17 +1127,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#registerheadlesstask" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        registerHeadlessTask
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#scheduletask" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3239,17 +3228,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#registerheadlesstask" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        registerHeadlessTask
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#scheduletask" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3317,6 +3295,11 @@
 <p>Configure the plugin and begin listening for background-fetch events.</p>
 <p>Calling <code>configure</code> automatically starts background-fetch (equivalent to calling
 <a href="#start">BackgroundFetch.start</a> immediately after configuration).</p>
+<p>On Android, when the user has restricted the app's background activity (Android 9+), <code>configure</code>
+still schedules the fetch, and from tsbackgroundfetch 4.1.2 <a href="#status">BackgroundFetch.status</a> answers
+<a href="../BackgroundFetchStatus/#status_denied">BackgroundFetchStatus.STATUS_DENIED</a> (<code>1</code>). The plugins' <code>configure</code> passes that status on:
+React Native, Capacitor and Flutter resolve with it, and Cordova rejects with it (React Native and
+Capacitor from their next releases).</p>
 <p>The <a href="../BackgroundFetchConfig/#minimumfetchinterval">BackgroundFetchConfig.minimumFetchInterval</a> option controls how frequently
 iOS will wake your app in the background.  Android uses <code>JobScheduler</code> (or
 <code>AlarmManager</code> when <a href="../BackgroundFetchConfig/#forcealarmmanager">forceAlarmManager</a> is <code>true</code>) and supports
@@ -3338,6 +3321,9 @@ do so will result in the OS throttling future background events for your app.</p
 <span class="w">  </span><span class="c1">// The OS is about to kill your app — stop all work immediately.</span>
 <span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] TIMEOUT, taskId:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">taskId</span><span class="p">);</span>
 <span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] configure() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">status</span><span class="p">();</span>
 <span class="p">});</span>
 
 <span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] status:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">status</span><span class="p">);</span>
@@ -3355,6 +3341,8 @@ do so will result in the OS throttling future background events for your app.</p
 <span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
 <span class="p">},</span><span class="w"> </span><span class="p">(</span><span class="nx">taskId</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] configure() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 <h2 id="finish">finish<a class="headerlink" href="#finish" title="Permanent link">&para;</a></h2>
@@ -3367,8 +3355,9 @@ do so will result in the OS throttling future background events for your app.</p
 Failure to call <code>finish</code> has serious consequences:</p>
 <ul>
 <li><strong>iOS</strong> — The OS may terminate your app and penalise future background-wake frequency.</li>
-<li><strong>Android</strong> — The <code>JobScheduler</code> job will not be considered complete and the OS may
-  throttle or block future executions.</li>
+<li><strong>Android</strong> — The <code>JobScheduler</code> job stays open, holding a wake lock, and the OS may
+  throttle or block future executions. From tsbackgroundfetch 4.1.2, except in a headless
+  task, the SDK finishes a job still open 5 seconds after its timeout, and logs a warning.</li>
 </ul>
 </div>
 <p>Always call <code>finish</code> as quickly as possible, even when your task encounters an error.
@@ -3386,49 +3375,9 @@ For timeout events, call <code>finish</code> immediately without doing any addit
 <span class="p">},</span><span class="w"> </span><span class="p">(</span><span class="nx">taskId</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="c1">// Timeout — stop immediately.</span>
 <span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] configure() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
-</code></pre></div>
-<h2 id="registerheadlesstask">registerHeadlessTask <span class="platform-badge platform-badge--android">Android only</span><a class="headerlink" href="#registerheadlesstask" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="nx">registerHeadlessTask</span><span class="p">(</span><span class="nx">task</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="o">:</span><span class="w"> </span><span class="kt">HeadlessEvent</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="ow">void</span><span class="o">&gt;</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="ow">void</span><span class="p">;</span>
-</code></pre></div>
-<p>Register a function to execute when the app is terminated while
-background-fetch events remain active.</p>
-<p>Requires <a href="../BackgroundFetchConfig/#stoponterminate">stopOnTerminate</a> <code>false</code> and
-<a href="../BackgroundFetchConfig/#enableheadless">enableHeadless</a> <code>true</code>.</p>
-<h3 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h3>
-<p>When Android terminates the app, the native module launches a minimal JS context
-(without the React Native UI) and invokes your headless task function.  This allows
-you to handle background events even when the app is not running.</p>
-<h3 id="registration">Registration<a class="headerlink" href="#registration" title="Permanent link">&para;</a></h3>
-<p>Call <code>registerHeadlessTask</code> at your app's <strong>entry point</strong> (<code>index.js</code>), <em>outside</em> any
-React component.  The registration must happen before the OS attempts to fire a
-headless event.</p>
-<h3 id="restrictions">Restrictions<a class="headerlink" href="#restrictions" title="Permanent link">&para;</a></h3>
-<ul>
-<li>Do <strong>not</strong> import modules that depend on the React Native UI runtime (e.g. components,
-  navigation, Redux stores that render UI).</li>
-<li>Keep the task lightweight — the OS may kill the JS context at any time.</li>
-<li>Always call <a href="#finish">BackgroundFetch.finish</a> before the returned <code>Promise</code> resolves.
-<strong>Example</strong></li>
-</ul>
-<div class="highlight"><pre><span></span><code><span class="c1">// index.js — register at the app entry point.</span>
-<span class="k">import</span><span class="w"> </span><span class="nx">BackgroundFetch</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">HeadlessEvent</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;react-native-background-fetch&#39;</span><span class="p">;</span>
-
-<span class="kd">const</span><span class="w"> </span><span class="nx">BackgroundFetchHeadlessTask</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="o">:</span><span class="w"> </span><span class="kt">HeadlessEvent</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">taskId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">event</span><span class="p">.</span><span class="nx">taskId</span><span class="p">;</span>
-
-<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="nx">timeout</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">// OS is about to kill the context — finish immediately.</span>
-<span class="w">    </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
-<span class="w">    </span><span class="k">return</span><span class="p">;</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] Headless event, taskId:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">taskId</span><span class="p">);</span>
-<span class="w">  </span><span class="c1">// ... perform lightweight work ...</span>
-<span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
-<span class="p">};</span>
-
-<span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">registerHeadlessTask</span><span class="p">(</span><span class="nx">BackgroundFetchHeadlessTask</span><span class="p">);</span>
 </code></pre></div>
 <h2 id="scheduletask">scheduleTask<a class="headerlink" href="#scheduletask" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="nx">scheduleTask</span><span class="p">(</span><span class="nx">config</span><span class="o">:</span><span class="w"> </span><span class="kt">TaskConfig</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="kt">boolean</span><span class="o">&gt;</span><span class="p">;</span>
@@ -3444,13 +3393,19 @@ each <code>taskId</code> in your app's <code>Info.plist</code> under <code>BGTas
 before calling <code>scheduleTask</code>.</p>
 <h3 id="android">Android<a class="headerlink" href="#android" title="Permanent link">&para;</a></h3>
 <p>Android uses <code>JobScheduler</code> (or <code>AlarmManager</code> when <a href="../BackgroundFetchConfig/#forcealarmmanager">forceAlarmManager</a>
-is <code>true</code>) and supports all <a href="../BackgroundFetchConfig/">AbstractConfig</a> scheduling constraints.
+is <code>true</code>) and supports all <a href="../BackgroundFetchConfig/">AbstractConfig</a> scheduling constraints.</p>
+<p>When <code>JobScheduler</code> stops a one-shot task's run before you finish it, you get that run's
+timeout. Finish it as usual: from tsbackgroundfetch 4.1.2, <code>JobScheduler</code> runs the task again
+later and that run reaches your event callback, so a one-shot task's timeout is not always its
+last event.
 <strong>One-shot task</strong></p>
 <p><div class="highlight"><pre><span></span><code><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">scheduleTask</span><span class="p">({</span>
 <span class="w">  </span><span class="nx">taskId</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;com.foo.customtask&#39;</span><span class="p">,</span><span class="w">   </span><span class="c1">// &lt;-- unique identifier</span>
 <span class="w">  </span><span class="nx">delay</span><span class="o">:</span><span class="w"> </span><span class="kt">5000</span><span class="p">,</span><span class="w">                    </span><span class="c1">// &lt;-- minimum delay in ms</span>
 <span class="w">  </span><span class="nx">forceAlarmManager</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span><span class="w">        </span><span class="c1">// &lt;-- Android: bypass JobScheduler</span>
 <span class="w">  </span><span class="nx">stopOnTerminate</span><span class="o">:</span><span class="w"> </span><span class="kt">false</span><span class="p">,</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] scheduleTask() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 
 <span class="c1">// The same onEvent callback from configure() will fire with taskId &#39;com.foo.customtask&#39;.</span>
@@ -3462,6 +3417,8 @@ is <code>true</code>) and supports all <a href="../BackgroundFetchConfig/">Abstr
 <span class="w">  </span><span class="nx">periodic</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span><span class="w">      </span><span class="c1">// &lt;-- repeat indefinitely</span>
 <span class="w">  </span><span class="nx">requiredNetworkType</span><span class="o">:</span><span class="w"> </span><span class="kt">BackgroundFetch.NETWORK_TYPE_ANY</span><span class="p">,</span><span class="w">  </span><span class="c1">// &lt;-- Android</span>
 <span class="w">  </span><span class="nx">requiresNetworkConnectivity</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span><span class="w">  </span><span class="c1">// &lt;-- iOS</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] scheduleTask() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 <h2 id="start">start<a class="headerlink" href="#start" title="Permanent link">&para;</a></h2>
@@ -3490,25 +3447,23 @@ only after a previous call to <a href="#stop">BackgroundFetch.stop</a>.
 <tr>
 <td><code>0</code></td>
 <td><a href="../BackgroundFetchStatus/#status_restricted">BackgroundFetchStatus.STATUS_RESTRICTED</a></td>
-<td>Background fetch updates are unavailable and the user cannot enable them again (e.g. parental controls).</td>
+<td>Background fetch updates are unavailable and the user cannot enable them again (e.g. parental controls). iOS only: Android never answers it.</td>
 </tr>
 <tr>
 <td><code>1</code></td>
 <td><a href="../BackgroundFetchStatus/#status_denied">BackgroundFetchStatus.STATUS_DENIED</a></td>
-<td>The user explicitly disabled background behavior for this app or the whole system.</td>
+<td>The user explicitly disabled background behavior for this app or the whole system. On Android 9+, the user has restricted the app's background activity: from about a minute after the app leaves the foreground, Android runs none of its fetch events or scheduled tasks.</td>
 </tr>
 <tr>
 <td><code>2</code></td>
 <td><a href="../BackgroundFetchStatus/#status_available">BackgroundFetchStatus.STATUS_AVAILABLE</a></td>
 <td>Background fetch is available and enabled.</td>
 </tr>
-<tr>
-<td><strong>Example</strong></td>
-<td></td>
-<td></td>
-</tr>
 </tbody>
 </table>
+<p>On Android, <code>STATUS_DENIED</code> when the user has restricted the app's background activity (Android 9+), and
+<code>STATUS_AVAILABLE</code> otherwise. Before tsbackgroundfetch 4.1.2, Android answered <code>STATUS_AVAILABLE</code> always.
+<strong>Example</strong></p>
 <div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">status</span><span class="p">();</span>
 <span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">status</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">case</span><span class="w"> </span><span class="nx">BackgroundFetch.STATUS_RESTRICTED</span><span class="o">:</span>

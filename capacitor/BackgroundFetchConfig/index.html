@@ -3416,6 +3416,8 @@ hint, not a precise schedule.</p>
 <span class="w">  </span><span class="nx">minimumFetchInterval</span><span class="o">:</span><span class="w"> </span><span class="kt">15</span><span class="p">,</span><span class="w">   </span><span class="c1">// iOS: fire no more often than every 15 minutes</span>
 <span class="p">},</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">(</span><span class="nx">taskId</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] configure() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 <hr />
@@ -3527,6 +3529,8 @@ constraint is satisfied.</p>
 <span class="w">  </span><span class="nx">taskId</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;com.foo.sync&#39;</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">delay</span><span class="o">:</span><span class="w"> </span><span class="kt">60000</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">requiredNetworkType</span><span class="o">:</span><span class="w"> </span><span class="kt">BackgroundFetch.NETWORK_TYPE_UNMETERED</span><span class="p">,</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] scheduleTask() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 <h2 id="requiresbatterynotlow">requiresBatteryNotLow <span class="platform-badge platform-badge--android">Android only</span><a class="headerlink" href="#requiresbatterynotlow" title="Permanent link">&para;</a></h2>
@@ -3576,6 +3580,8 @@ user terminates the app.  Defaults to <code>true</code>.</p>
 <span class="w">  </span><span class="nx">enableHeadless</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span>
 <span class="p">},</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">(</span><span class="nx">taskId</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] configure() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 

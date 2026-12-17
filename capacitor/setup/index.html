@@ -3238,6 +3238,29 @@ npx<span class="w"> </span>cap<span class="w"> </span>sync
 </div>
 </div>
 <h2 id="ios-setup">iOS Setup<a class="headerlink" href="#ios-setup" title="Permanent link">&para;</a></h2>
+<h3 id="cocoapods">CocoaPods<a class="headerlink" href="#cocoapods" title="Permanent link">&para;</a></h3>
+<p>Skip this step if your iOS project uses Swift Package Manager, the default for new apps since Capacitor 8. If it
+uses CocoaPods (it has an <code>ios/App/Podfile</code>), add Transistor Software's specs repo and CocoaPods trunk at the top
+of <code>ios/App/Podfile</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://github.com/transistorsoft/Specs.git&#39;</span>
+<span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://cdn.cocoapods.org/&#39;</span>
+</code></pre></div>
+<p>CocoaPods trunk has accepted no new versions since December 2, 2026, so TSBackgroundFetch versions after 4.2.1 are
+published to Transistor Software's own specs repo. Without the first line, CocoaPods stays on TSBackgroundFetch 4.2.1,
+with no error or warning. Keep the second line too: once a Podfile names a source, CocoaPods stops adding trunk by
+itself, and the pods your app gets from trunk would go missing. Transistor Software's background-geolocation setup
+adds the same two lines: a Podfile that has them already needs nothing more.</p>
+<p><strong>Upgrading from an earlier version:</strong> <code>pod install</code> keeps the TSBackgroundFetch version in your <code>Podfile.lock</code>. To
+take the latest, run this once, in the folder that holds the Podfile:</p>
+<div class="highlight"><pre><span></span><code>pod<span class="w"> </span>update<span class="w"> </span>TSBackgroundFetch
+</code></pre></div>
+<p>Then run <code>npx cap sync ios</code>, which runs <code>pod install</code>.</p>
+<h3 id="one-package-manager">One package manager<a class="headerlink" href="#one-package-manager" title="Permanent link">&para;</a></h3>
+<p>Get TSBackgroundFetch from one package manager only: Swift Package Manager or CocoaPods, never both in one app. An app
+that gets it from both carries two copies, which can crash it at launch.</p>
+<p><code>@transistorsoft/capacitor-background-geolocation</code> gets TSBackgroundFetch too: use its 9.8.0 or later. Like this
+plugin, it supports both Swift Package Manager and CocoaPods, so your iOS project installs the two plugins the same
+way. Its earlier versions require TSBackgroundFetch 4.1 or earlier, which this plugin no longer accepts.</p>
 <h3 id="background-modes">Background Modes<a class="headerlink" href="#background-modes" title="Permanent link">&para;</a></h3>
 <p>In Xcode, select your project root → <strong>Signing &amp; Capabilities</strong> → <strong>+ Capability</strong> → <strong>Background Modes</strong>.
 Enable:</p>
@@ -3257,7 +3280,74 @@ Enable:</p>
 <p>A task identifier can be any string you wish, but it <strong>must</strong> be prefixed with <code>com.transistorsoft.</code>.</p>
 </div>
 <h2 id="android-setup">Android Setup<a class="headerlink" href="#android-setup" title="Permanent link">&para;</a></h2>
-<p>No additional Android setup is required.</p>
+<h3 id="uselegacybridge"><code>useLegacyBridge</code><a class="headerlink" href="#uselegacybridge" title="Permanent link">&para;</a></h3>
+<!-- (WO-017) Capacitor 8 sends plugin events and call results through addWebMessageListener's postMessage, which a frozen page holds; the legacy bridge sends them with evaluateJavascript. From 8.2.1 the plugin sends its own events with evaluateJavascript (D1 a). -->
+<div class="admonition warning">
+<p class="admonition-title">Up to 8.2.0: required for fetch events in the background</p>
+<p>Up to plugin 8.2.0, set <code>android.useLegacyBridge</code> to <code>true</code> in your Capacitor config. Without it, a fetch or timeout event that comes more than a minute after your app leaves the screen waits until the user opens your app again.</p>
+<p>From 8.2.1, set it only if your fetch or timeout callbacks await plugin calls.</p>
+</div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">capacitor.config.ts</label><label for="__tabbed_2_2">capacitor.config.json</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">CapacitorConfig</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@capacitor/cli&#39;</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">config</span><span class="o">:</span><span class="w"> </span><span class="kt">CapacitorConfig</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="c1">// ...</span>
+<span class="w">  </span><span class="nx">android</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">useLegacyBridge</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="p">};</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="nx">config</span><span class="p">;</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;android&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;useLegacyBridge&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>Then run <code>npx cap sync android</code>.</p>
+<p>Android's WebView freezes your page a minute after your app leaves the screen (below). Capacitor's default bridge sends plugin events and the results of plugin calls with <code>addWebMessageListener</code>, and a frozen page receives none of them until it is shown again. The legacy bridge sends them with <code>evaluateJavascript</code>, which reaches a frozen page.</p>
+<ul>
+<li><strong>From 8.2.1,</strong> this plugin sends its fetch and timeout events with <code>evaluateJavascript</code> itself, so they reach a frozen page on either bridge, and <code>finish(taskId)</code> reaches the native SDK at once. On the default bridge, the result of any plugin call your callbacks await (Preferences, Filesystem, CapacitorHttp, <code>finish()</code>'s own promise) still waits until the user opens your app. Set <code>useLegacyBridge</code> if your callbacks await plugin calls.</li>
+<li><strong>Up to 8.2.0,</strong> set <code>useLegacyBridge</code> in any case: on the default bridge, your fetch and timeout callbacks wait for the user to open your app.</li>
+</ul>
+<p>The setting changes the bridge for every plugin in your app. Capacitor describes it as using the legacy <code>addJavascriptInterface</code> "instead of the new and more secure <code>addWebMessageListener</code>" (<a href="https://capacitorjs.com/docs/config">Capacitor configuration</a>).</p>
+<h3 id="the-page-is-frozen-in-the-background">The page is frozen in the background<a class="headerlink" href="#the-page-is-frozen-in-the-background" title="Permanent link">&para;</a></h3>
+<p>This section assumes plugin 8.2.1 or later, or <code>useLegacyBridge</code> set: up to 8.2.0 without it, neither of your callbacks runs in a frozen page. On Capacitor's default bridge, the results of plugin calls your callbacks await wait for the user too, as timers and network responses do.</p>
+<!-- (WO-017) Measured on WebView 153: the page froze 60 s after it was hidden. Chromium 143 cut the delay from 5 minutes to 1. -->
+<p>Android's WebView freezes your page <strong>one minute</strong> after your app leaves the screen (<strong>five minutes</strong> before WebView 143). The page stays frozen until the user opens your app again. A periodic fetch comes at most every 15 minutes, so most fetch events find the page frozen.</p>
+<p>In a frozen page, your fetch and timeout callbacks still run, and so does the code they run synchronously. What they wait for does not come until the user opens your app again:</p>
+<ul>
+<li>timers (<code>setTimeout</code>, <code>setInterval</code>);</li>
+<li>network responses (<code>fetch()</code>, <code>XMLHttpRequest</code>);</li>
+<li>the promises that wait on either.</li>
+</ul>
+<p>So a callback that awaits a network request or a timer before it calls <code>finish(taskId)</code> does not finish while your app is in the background. From tsbackgroundfetch 4.1.2, if the task is still open 5 seconds after its timeout, the SDK finishes it and logs a warning in Logcat (tag <code>TSBackgroundFetch</code>). Before 4.1.2 the task stayed open: JobScheduler held a wake lock for it, and counted a task left open 10 minutes or more against your app as a timed-out job.</p>
+<p>The timeout still comes, 60 seconds after the event. Call <code>finish(taskId)</code> in your timeout callback synchronously, before any <code>await</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">configure</span><span class="p">({</span><span class="nx">minimumFetchInterval</span><span class="o">:</span><span class="w"> </span><span class="mf">15</span><span class="p">},</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">(</span><span class="nx">taskId</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="c1">// In a frozen page, this await resolves only once the user opens the app.</span>
+<span class="w">  </span><span class="k">await</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span><span class="s1">&#39;https://example.com/data&#39;</span><span class="p">);</span>
+<span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
+<span class="p">},</span><span class="w"> </span><span class="p">(</span><span class="nx">taskId</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="c1">// Finish at once: anything after an await waits for the user to open the app.</span>
+<span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] configure() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
+<span class="p">});</span>
+</code></pre></div>
+<div class="admonition tip">
+<p class="admonition-title">Testing it</p>
+<p>Press <strong>HOME</strong>, wait more than a minute, then simulate a fetch event:</p>
+<div class="highlight"><pre><span></span><code>adb<span class="w"> </span>shell<span class="w"> </span>cmd<span class="w"> </span>jobscheduler<span class="w"> </span>run<span class="w"> </span>-f<span class="w"> </span>&lt;your.application.id&gt;<span class="w"> </span><span class="m">999</span>
+</code></pre></div>
+</div>
 
 
 

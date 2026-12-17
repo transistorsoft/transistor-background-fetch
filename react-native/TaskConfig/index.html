@@ -3477,6 +3477,8 @@ state, and other scheduling constraints.
 <span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">scheduleTask</span><span class="p">({</span>
 <span class="w">  </span><span class="nx">taskId</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;com.foo.task&#39;</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">delay</span><span class="o">:</span><span class="w"> </span><span class="kt">30000</span><span class="p">,</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] scheduleTask() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 <h2 id="periodic">periodic<a class="headerlink" href="#periodic" title="Permanent link">&para;</a></h2>
@@ -3490,6 +3492,8 @@ using the same <a href="#delay">TaskConfig.delay</a> as the repeat interval.
 <span class="w">  </span><span class="nx">taskId</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;com.foo.periodic&#39;</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">delay</span><span class="o">:</span><span class="w"> </span><span class="kt">900000</span><span class="p">,</span><span class="w">    </span><span class="c1">// 15 minutes in ms</span>
 <span class="w">  </span><span class="nx">periodic</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] scheduleTask() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 <h2 id="requiresnetworkconnectivity">requiresNetworkConnectivity <span class="platform-badge platform-badge--ios">iOS only</span><a class="headerlink" href="#requiresnetworkconnectivity" title="Permanent link">&para;</a></h2>
@@ -3503,6 +3507,8 @@ using the same <a href="#delay">TaskConfig.delay</a> as the repeat interval.
 <span class="w">  </span><span class="nx">delay</span><span class="o">:</span><span class="w"> </span><span class="kt">60000</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">requiresNetworkConnectivity</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span><span class="w">      </span><span class="c1">// &lt;-- iOS</span>
 <span class="w">  </span><span class="nx">requiredNetworkType</span><span class="o">:</span><span class="w"> </span><span class="kt">BackgroundFetch.NETWORK_TYPE_ANY</span><span class="p">,</span><span class="w"> </span><span class="c1">// &lt;-- Android</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] scheduleTask() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 <h2 id="taskid">taskId<a class="headerlink" href="#taskid" title="Permanent link">&para;</a></h2>
@@ -3517,6 +3523,8 @@ completion and to <a href="../BackgroundFetch/#stop">BackgroundFetch.stop</a> to
 <div class="highlight"><pre><span></span><code><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">scheduleTask</span><span class="p">({</span>
 <span class="w">  </span><span class="nx">taskId</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;com.myapp.sync&#39;</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">delay</span><span class="o">:</span><span class="w"> </span><span class="kt">60000</span><span class="p">,</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] scheduleTask() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 
 <span class="c1">// In your configure() callback:</span>
@@ -3525,6 +3533,8 @@ completion and to <a href="../BackgroundFetch/#stop">BackgroundFetch.stop</a> to
 <span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">performSync</span><span class="p">();</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] configure() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 <hr />
@@ -3623,6 +3633,8 @@ constraint is satisfied.</p>
 <span class="w">  </span><span class="nx">taskId</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;com.foo.sync&#39;</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">delay</span><span class="o">:</span><span class="w"> </span><span class="kt">60000</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">requiredNetworkType</span><span class="o">:</span><span class="w"> </span><span class="kt">BackgroundFetch.NETWORK_TYPE_UNMETERED</span><span class="p">,</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] scheduleTask() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 <h2 id="requiresbatterynotlow">requiresBatteryNotLow <span class="platform-badge platform-badge--android">Android only</span><a class="headerlink" href="#requiresbatterynotlow" title="Permanent link">&para;</a></h2>
@@ -3672,6 +3684,8 @@ user terminates the app.  Defaults to <code>true</code>.</p>
 <span class="w">  </span><span class="nx">enableHeadless</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span>
 <span class="p">},</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">(</span><span class="nx">taskId</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nx">BackgroundFetch</span><span class="p">.</span><span class="nx">finish</span><span class="p">(</span><span class="nx">taskId</span><span class="p">);</span>
+<span class="p">}).</span><span class="k">catch</span><span class="p">((</span><span class="nx">reason</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s1">&#39;[BackgroundFetch] configure() rejected:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">reason</span><span class="p">);</span>
 <span class="p">});</span>
 </code></pre></div>
 
