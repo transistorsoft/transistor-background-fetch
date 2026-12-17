@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## 4.1.2 &mdash; 2026-12-17
 * [Changed] `status()` answers `STATUS_DENIED` (1) when the user has restricted the app's background activity
   (Android 9+, `ActivityManager.isBackgroundRestricted()`); it answered `STATUS_AVAILABLE` (2) unconditionally.
   From about a minute after a restricted app leaves the foreground, Android holds its jobs and alarms, and runs them
