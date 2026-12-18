@@ -3236,12 +3236,42 @@
 </div>
 </div>
 <h2 id="ios-setup">iOS Setup<a class="headerlink" href="#ios-setup" title="Permanent link">&para;</a></h2>
-<h3 id="cocoapods">CocoaPods<a class="headerlink" href="#cocoapods" title="Permanent link">&para;</a></h3>
-<p>cordova-ios 8 builds the plugin with Swift Package Manager, which gets every TSBackgroundFetch release from GitHub:
-skip this step. On cordova-ios 7 and older, CocoaPods stays on TSBackgroundFetch 4.2.1, the last version on
-CocoaPods trunk: move to cordova-ios 8 for later versions.</p>
-<p>In a Capacitor app that uses CocoaPods (it has an <code>ios/App/Podfile</code>), add Transistor Software's specs repo and
-CocoaPods trunk at the top of <code>ios/App/Podfile</code>:</p>
+<h3 id="package-manager">Package manager<a class="headerlink" href="#package-manager" title="Permanent link">&para;</a></h3>
+<p>Your cordova-ios version picks the package manager: there is nothing to choose. <code>cordova platform ls</code> shows the
+version.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">cordova-ios 8 (SPM)</label><label for="__tabbed_2_2">cordova-ios 7 (CocoaPods)</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>Nothing to add. cordova-ios 8 builds the plugin as a Swift package, from its <code>Package.swift</code>, and Xcode resolves
+TSBackgroundFetch from
+<a href="https://github.com/transistorsoft/transistor-background-fetch"><code>transistorsoft/transistor-background-fetch</code></a>
+(4.2.0 or any later 4.x), so you get every release.</p>
+<p>cordova-ios 8 still writes an <code>ios/Podfile</code> and runs <code>pod install</code> while any plugin declares pods, this one
+included: it skips this plugin's TSBackgroundFetch pod. Leave the Podfile as it is.</p>
+</div>
+<div class="tabbed-block">
+<p>cordova-ios 7 and older build the plugin with CocoaPods, which stays on TSBackgroundFetch 4.2.1, the last version
+on CocoaPods trunk. Move to cordova-ios 8 for later versions: cordova-ios 7 apps built with Xcode 27 also crash at
+launch (<em>UIScene life cycle is required for apps built with this SDK</em>).</p>
+<div class="highlight"><pre><span></span><code>cordova<span class="w"> </span>platform<span class="w"> </span>remove<span class="w"> </span>ios
+cordova<span class="w"> </span>platform<span class="w"> </span>add<span class="w"> </span>ios@8
+</code></pre></div>
+</div>
+</div>
+</div>
+<h3 id="in-a-capacitor-app">In a Capacitor app<a class="headerlink" href="#in-a-capacitor-app" title="Permanent link">&para;</a></h3>
+<p>This plugin also runs in a Capacitor app, though Capacitor apps have their own plugin,
+<a href="../../capacitor/setup/"><code>@transistorsoft/capacitor-background-fetch</code></a>. Capacitor builds it with your app's package
+manager:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Swift Package Manager (SPM)</label><label for="__tabbed_3_2">CocoaPods</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>Nothing to add: Swift Package Manager is the default for new apps since Capacitor 8 (<code>ios/App/CapApp-SPM/</code>, no
+<code>Podfile</code>).</p>
+</div>
+<div class="tabbed-block">
+<p>If your app uses CocoaPods (it has an <code>ios/App/Podfile</code>), add Transistor Software's specs repo and CocoaPods
+trunk at the top of <code>ios/App/Podfile</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://specs.transistorsoft.com/&#39;</span>
 <span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://cdn.cocoapods.org/&#39;</span>
 </code></pre></div>
@@ -3261,6 +3291,9 @@ take the latest, run this once, in the folder that holds the Podfile:</p>
 <div class="highlight"><pre><span></span><code>pod<span class="w"> </span>update<span class="w"> </span>TSBackgroundFetch
 </code></pre></div>
 <p>Then run <code>npx cap sync ios</code>.</p>
+</div>
+</div>
+</div>
 <h3 id="one-package-manager">One package manager<a class="headerlink" href="#one-package-manager" title="Permanent link">&para;</a></h3>
 <p>Get TSBackgroundFetch from one package manager only: Swift Package Manager or CocoaPods, never both in one app. An app
 that gets it from both carries two copies, which can crash it at launch.</p>

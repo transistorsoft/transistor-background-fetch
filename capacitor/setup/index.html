@@ -3238,10 +3238,21 @@ npx<span class="w"> </span>cap<span class="w"> </span>sync
 </div>
 </div>
 <h2 id="ios-setup">iOS Setup<a class="headerlink" href="#ios-setup" title="Permanent link">&para;</a></h2>
-<h3 id="cocoapods">CocoaPods<a class="headerlink" href="#cocoapods" title="Permanent link">&para;</a></h3>
-<p>Skip this step if your iOS project uses Swift Package Manager, the default for new apps since Capacitor 8. If it
-uses CocoaPods (it has an <code>ios/App/Podfile</code>), add Transistor Software's specs repo and CocoaPods trunk at the top
-of <code>ios/App/Podfile</code>:</p>
+<h3 id="package-manager">Package manager<a class="headerlink" href="#package-manager" title="Permanent link">&para;</a></h3>
+<p>Since Capacitor 8, new apps use Swift Package Manager: <code>npx cap add ios</code> creates <code>ios/App/CapApp-SPM/</code> and no
+<code>Podfile</code>. An app created with Capacitor 7 or earlier keeps CocoaPods after the upgrade: it has an <code>ios/App/Podfile</code>.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Swift Package Manager (SPM)</label><label for="__tabbed_2_2">CocoaPods</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>Nothing to add. The plugin ships a <code>Package.swift</code>: <code>npx cap sync ios</code> adds it to
+<code>ios/App/CapApp-SPM/Package.swift</code>, and Xcode resolves TSBackgroundFetch from
+<a href="https://github.com/transistorsoft/transistor-background-fetch"><code>transistorsoft/transistor-background-fetch</code></a>
+(4.2.0 or any later 4.x). No <code>Podfile</code>, no <code>pod install</code>, no specs repo.</p>
+<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>cap<span class="w"> </span>sync<span class="w"> </span>ios
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<p>At the top of <code>ios/App/Podfile</code>, add Transistor Software's specs repo and CocoaPods trunk:</p>
 <div class="highlight"><pre><span></span><code><span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://specs.transistorsoft.com/&#39;</span>
 <span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://cdn.cocoapods.org/&#39;</span>
 </code></pre></div>
@@ -3261,6 +3272,9 @@ take the latest, run this once, in the folder that holds the Podfile:</p>
 <div class="highlight"><pre><span></span><code>pod<span class="w"> </span>update<span class="w"> </span>TSBackgroundFetch
 </code></pre></div>
 <p>Then run <code>npx cap sync ios</code>, which runs <code>pod install</code>.</p>
+</div>
+</div>
+</div>
 <h3 id="one-package-manager">One package manager<a class="headerlink" href="#one-package-manager" title="Permanent link">&para;</a></h3>
 <p>Get TSBackgroundFetch from one package manager only: Swift Package Manager or CocoaPods, never both in one app. An app
 that gets it from both carries two copies, which can crash it at launch.</p>
@@ -3293,7 +3307,7 @@ Enable:</p>
 <p>Up to plugin 8.2.0, set <code>android.useLegacyBridge</code> to <code>true</code> in your Capacitor config. Without it, a fetch or timeout event that comes more than a minute after your app leaves the screen waits until the user opens your app again.</p>
 <p>From 8.2.1, set it only if your fetch or timeout callbacks await plugin calls.</p>
 </div>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">capacitor.config.ts</label><label for="__tabbed_2_2">capacitor.config.json</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">capacitor.config.ts</label><label for="__tabbed_3_2">capacitor.config.json</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">CapacitorConfig</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@capacitor/cli&#39;</span><span class="p">;</span>

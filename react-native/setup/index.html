@@ -3128,7 +3128,18 @@
 </div>
 </div>
 <h3 id="ios-setup">iOS Setup<a class="headerlink" href="#ios-setup" title="Permanent link">&para;</a></h3>
-<h4 id="cocoapods">CocoaPods<a class="headerlink" href="#cocoapods" title="Permanent link">&para;</a></h4>
+<h4 id="package-manager">Package manager<a class="headerlink" href="#package-manager" title="Permanent link">&para;</a></h4>
+<p>CocoaPods is React Native's default. Its Swift Package Manager app mode (<code>npx react-native spm</code>) is experimental
+and opt-in in React Native 0.87 and 0.88; this plugin supports it from 4.5.0.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input checked="checked" id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Swift Package Manager (SPM)</label><label for="__tabbed_3_2">CocoaPods</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>Nothing to add. The plugin ships <code>ios/Package.swift</code>, which autolinking uses as it is, and Xcode resolves
+TSBackgroundFetch from
+<a href="https://github.com/transistorsoft/transistor-background-fetch"><code>transistorsoft/transistor-background-fetch</code></a>
+(4.2.0 or any later 4.x). Your <code>ios/Podfile</code> needs neither <code>source</code> line. Verified on React Native 0.88.1.</p>
+</div>
+<div class="tabbed-block">
 <p>At the top of <code>ios/Podfile</code>, add Transistor Software's specs repo and CocoaPods trunk:</p>
 <div class="highlight"><pre><span></span><code><span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://specs.transistorsoft.com/&#39;</span>
 <span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://cdn.cocoapods.org/&#39;</span>
@@ -3151,6 +3162,9 @@ take the latest, run this once, in the folder that holds the Podfile:</p>
 <p>Then install the pods:</p>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>ios<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pod<span class="w"> </span>install
 </code></pre></div>
+</div>
+</div>
+</div>
 <h4 id="one-package-manager">One package manager<a class="headerlink" href="#one-package-manager" title="Permanent link">&para;</a></h4>
 <p>Get TSBackgroundFetch from one package manager only: Swift Package Manager or CocoaPods, never both in one app. An app
 that gets it from both carries two copies, which can crash it at launch.</p>

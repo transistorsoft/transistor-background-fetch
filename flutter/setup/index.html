@@ -3226,8 +3226,22 @@
 <div class="highlight"><pre><span></span><code>flutter<span class="w"> </span>pub<span class="w"> </span>add<span class="w"> </span>background_fetch
 </code></pre></div>
 <h2 id="ios-setup">iOS Setup<a class="headerlink" href="#ios-setup" title="Permanent link">&para;</a></h2>
-<h3 id="cocoapods">CocoaPods<a class="headerlink" href="#cocoapods" title="Permanent link">&para;</a></h3>
-<p>If you're <strong>not</strong> using Swift Package Manager, adjust <code>use_frameworks!</code> in your <strong><code>ios/Podfile</code></strong>:</p>
+<h3 id="package-manager">Package manager<a class="headerlink" href="#package-manager" title="Permanent link">&para;</a></h3>
+<p>Flutter 3.44 and later build iOS plugins with Swift Package Manager by default, unless you turned it off
+(<code>flutter config --no-enable-swift-package-manager</code>, or <code>enable-swift-package-manager: false</code> under
+<code>flutter: config:</code> in <code>pubspec.yaml</code>). Earlier versions use CocoaPods unless you turned it on
+(<code>flutter config --enable-swift-package-manager</code>).</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Swift Package Manager (SPM)</label><label for="__tabbed_1_2">CocoaPods</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>Nothing to add. The plugin ships <code>ios/background_fetch/Package.swift</code>, so Flutter builds it as a Swift package
+and ignores its podspec, and Xcode resolves TSBackgroundFetch from
+<a href="https://github.com/transistorsoft/transistor-background-fetch"><code>transistorsoft/transistor-background-fetch</code></a>
+(4.2.0 or any later 4.x). If Flutter keeps an <code>ios/Podfile</code> for your other plugins, this plugin needs no line
+in it.</p>
+</div>
+<div class="tabbed-block">
+<p>Adjust <code>use_frameworks!</code> in your <strong><code>ios/Podfile</code></strong>:</p>
 <div class="highlight"><pre><span></span><code><span class="n">target</span><span class="w"> </span><span class="s1">&#39;Runner&#39;</span><span class="w"> </span><span class="k">do</span>
 <span class="w">  </span><span class="n">use_frameworks!</span><span class="w"> </span><span class="ss">:linkage</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="ss">:static</span><span class="w">   </span><span class="c1"># &lt;-- append :linkage =&gt; :static</span>
 <span class="k">end</span>
@@ -3236,8 +3250,8 @@
 <p class="admonition-title">Warning</p>
 <p>Without <code>:linkage =&gt; :static</code>, you'll get a build error about statically linked binaries in the <code>TSBackgroundFetch.xcframework</code>.</p>
 </div>
-<p>At the top of <code>ios/Podfile</code> (in an add-to-app module, the host app's Podfile), add Transistor Software's specs repo
-and CocoaPods trunk:</p>
+<p>At the top of <code>ios/Podfile</code> (in an add-to-app module, the host app's Podfile), add Transistor Software's specs
+repo and CocoaPods trunk:</p>
 <div class="highlight"><pre><span></span><code><span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://specs.transistorsoft.com/&#39;</span>
 <span class="n">source</span><span class="w"> </span><span class="s1">&#39;https://cdn.cocoapods.org/&#39;</span>
 </code></pre></div>
@@ -3259,6 +3273,9 @@ take the latest, run this once, in the folder that holds the Podfile:</p>
 <p>Then run:</p>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>ios<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pod<span class="w"> </span>install
 </code></pre></div>
+</div>
+</div>
+</div>
 <h3 id="one-package-manager">One package manager<a class="headerlink" href="#one-package-manager" title="Permanent link">&para;</a></h3>
 <p>Get TSBackgroundFetch from one package manager only: Swift Package Manager or CocoaPods, never both in one app. An app
 that gets it from both carries two copies, which can crash it at launch.</p>
