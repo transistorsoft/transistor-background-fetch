@@ -3152,9 +3152,6 @@ adds the same two lines: a Podfile that has them already needs nothing more.</p>
 <p><code>https://specs.transistorsoft.com/</code> is a CocoaPods CDN, like trunk's: <code>pod</code> downloads only the index files and podspecs
 it needs instead of cloning a git repo. <code>pod install</code> may warn <em>Found multiple specifications for
 <code>TSBackgroundFetch (4.2.1)</code></em>: trunk and the CDN hold identical copies of 4.2.1, so the warning is harmless.</p>
-<p><strong>Already using <code>source 'https://github.com/transistorsoft/Specs.git'</code>?</strong> It serves the same podspecs and keeps
-working. To move to the CDN, replace that line with the one above and run <code>pod update TSBackgroundFetch</code> once: until
-then, <code>pod install</code> keeps your <code>Podfile.lock</code> on the git URL.</p>
 <p><strong>Upgrading from an earlier version:</strong> <code>pod install</code> keeps the TSBackgroundFetch version in your <code>Podfile.lock</code>. To
 take the latest, run this once, in the folder that holds the Podfile:</p>
 <div class="highlight"><pre><span></span><code>pod<span class="w"> </span>update<span class="w"> </span>TSBackgroundFetch
@@ -3257,7 +3254,6 @@ Enable:</p>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p><code>https://specs.transistorsoft.com/</code> is the specs repo's CocoaPods CDN. An entry that names its git URL, <code>https://github.com/transistorsoft/Specs.git</code>, serves the same podspecs and keeps working. To move it to the CDN, change its <code>source</code> to the one above and run <code>npx expo prebuild</code> again: for a pod with its own source, <code>pod install</code> moves the pod to the new one.</p>
 <h3 id="prebuild">Prebuild<a class="headerlink" href="#prebuild" title="Permanent link">&para;</a></h3>
 <p>You must rebuild for the added plugins to be evaluated.</p>
 <p>If you're developing locally:</p>
